@@ -7,8 +7,10 @@
 import { logErr } from './error-log.js';
 import { closeTopDismissLayer } from './dismiss-stack.js';
 import { withViewTransition } from './motion.js';
+import { initManualJuIndicator } from './ju-indicator.js';
 
 export function initKeyShortcuts(doPanFn) {
+  initManualJuIndicator();
 try {
   // 关闭浮层弹窗。本项目现有两种不同实现, 判据需同时覆盖:
   //   a) 全屏遮罩 —— aboutDlg / jkHelpDlg / xnHelpDlg 是 z-index 10002 的

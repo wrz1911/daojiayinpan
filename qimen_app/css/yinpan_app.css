@@ -1603,6 +1603,29 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
     color:var(--c-theme);
   }
 }
+
+/* 自选局「非自动(手动固定局)」醒目提示: 自动局时不命中零变化; 手动固定局时「自选局」字标签与下拉框呈温润金铜色提醒 */
+#zxjSpan[data-manual="1"]{ gap:4px !important; }
+#zxjSpan[data-manual="1"] > span:first-child{
+  color:#9a6716 !important;
+  font-weight:600;
+}
+#zxjSpan[data-manual="1"] select.sel-zxj{
+  border:1.5px solid rgba(196, 144, 48, 0.78) !important;
+  background:color-mix(in srgb, #dead68 18%, var(--c-bg)) !important;
+  color:var(--c-text) !important;
+  box-shadow:0 0 0 2px rgba(222, 173, 104, 0.20), 0 2px 8px rgba(196, 144, 48, 0.14);
+  font-weight:600;
+  transition:border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
+}
+@media (prefers-color-scheme: dark){
+  #zxjSpan[data-manual="1"] > span:first-child{ color:#e2b862 !important; }
+  #zxjSpan[data-manual="1"] select.sel-zxj{
+    border-color:rgba(222, 173, 104, 0.75) !important;
+    background:color-mix(in srgb, #dead68 16%, var(--c-bg)) !important;
+    box-shadow:0 0 0 2px rgba(222, 173, 104, 0.14);
+  }
+}
 /* 穿壬/命理面板内的下拉框与输入框统一为精致细青边小圆角(压过内联样式, 不碰文字颜色) */
 #crInputs select, #mlInputs select, #mlInputs input{
   border:1px solid color-mix(in srgb, var(--c-theme) 28%, var(--c-border)) !important;
