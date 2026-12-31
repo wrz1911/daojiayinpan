@@ -8,6 +8,7 @@
  */
 import { initGridEvents } from './grid-events.js';
 import { lightTap } from './haptics.js';
+import { playSoftFadeIn } from './motion.js';
 
 const LONG_PRESS_PAN_TYPES = [1, 2, 4, 6];
 const SHORT_PRESS_RESERVED = [1, 2, 6];
@@ -101,7 +102,7 @@ function _showXhBar(g) {
   bar.innerHTML = html;
   // 位置: 宫位(盘面)**下方** —— 插在 #panWrap 之后而不是之前
   const wrap = document.getElementById('panWrap');
-  if (wrap && wrap.parentNode) wrap.parentNode.insertBefore(bar, wrap.nextSibling);
+  if (wrap && wrap.parentNode) { wrap.parentNode.insertBefore(bar, wrap.nextSibling); playSoftFadeIn(bar, 8, 220); }
 }
 
 function toggleXianhouMark(g) {

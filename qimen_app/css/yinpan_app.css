@@ -1178,6 +1178,13 @@ body{ padding-top: var(--topbar-h) !important; }
 .xh-xian{ --xh-c:#5b8ff9; --xh-g:rgba(91,143,249,0.45); background-color:rgba(91,143,249,0.15) !important; animation:qm-xh-breathe 2.4s ease-in-out infinite; }
 .xh-hou{ --xh-c:#f6903d; --xh-g:rgba(246,144,61,0.45); background-color:rgba(246,144,61,0.15) !important; animation:qm-xh-breathe 2.4s ease-in-out infinite; }
 .xh-base, .xh-xian, .xh-hou{ background-image:none !important; }
+#xhBar{
+  background:color-mix(in srgb, var(--c-bg) 94%, var(--c-theme-bg)) !important;
+  border:1px solid color-mix(in srgb, var(--c-theme) 20%, rgba(222,173,104,0.38));
+  border-radius:12px;
+  box-shadow:0 4px 16px rgba(10,130,120,0.08);
+  margin:6px 2px 8px;
+}
 
 /* 10. 底栏毛玻璃与弹窗玻璃拟态 */
 #bottomBar{
