@@ -10,6 +10,7 @@ import { QM } from '../core/constants.js';
 import { wxSpan } from './grid-view.js';
 import { logErr } from './error-log.js';
 import { playSoftFadeIn, playTextFadeIn, prefersReducedMotion } from './motion.js';
+import { scheduleGentleScroll, scrollBehavior } from './gentle-scroll.js';
 import { lightTap } from './haptics.js';
 import {
   JK_WX_NAME, JK_ZHI_WX, jinkoujueChart, jinkoujueDun, jinkoujueYinKe,
@@ -345,7 +346,7 @@ function toggleJinKouJue(noScroll) {
   _renderJinKouPanel(div);
   if (!noScroll) {
     playSoftFadeIn(div, 10, 240);
-    setTimeout(() => { const r = document.getElementById('jinkoujueDIV'); if (r) r.scrollIntoView({ behavior:'smooth', block:'start' }); }, 120);
+    scheduleGentleScroll(() => { const r = document.getElementById('jinkoujueDIV'); if (r) r.scrollIntoView({ behavior:scrollBehavior(), block:'start' }); }, 120, 'jk-open');
   }
 }
 /* 报数输入: 只重绘起法区, 避免整盘重排导致输入框失焦 */

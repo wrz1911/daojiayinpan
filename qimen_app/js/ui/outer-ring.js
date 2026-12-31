@@ -14,6 +14,7 @@ import { buildXuanNvMap, buildXuanNv4Map } from '../core/aux-deities.js';
 import { rotatePalaces, recalcPalaceMarks } from '../core/palace-rules.js';
 import { buildPaipanGrid, colorSpan, anGanColor } from './grid-view.js';
 import { syncPanRowHeights } from './grid-align.js';
+import { scheduleGentleScroll, scrollBehavior } from './gentle-scroll.js';
 import { showJinKouHelp, showXuanNvHelp } from './help-dialog.js';
 import { lightTap } from './haptics.js';
 import { prefersReducedMotion, playTextFadeIn } from './motion.js';
@@ -111,7 +112,7 @@ export function showYixing() {
   syncToggleBtns();
    div.innerHTML = html;
    playYxCardsCascade(div);
-   if(firstShow) setTimeout(() => { let top=0,el=div; while(el){top+=el.offsetTop;el=el.offsetParent;} window.scrollTo({top:top-60,behavior:'smooth'}); }, 20);
+   if(firstShow) scheduleGentleScroll(() => { let top=0,el=div; while(el){top+=el.offsetTop;el=el.offsetParent;} window.scrollTo({top:top-60,behavior:scrollBehavior()}); }, 20, 'yx-open');
    // 延迟对齐暗干，多次尝试确保渲染完成
   function alignYX() {
     div.querySelectorAll('#content').forEach(ct => syncPanRowHeights(ct));
@@ -203,12 +204,12 @@ export function tianmenDihu() {
       el2.style.whiteSpace = '';
     }
   }
-  if(_tmdhShow) setTimeout(() => {
+  if(_tmdhShow) scheduleGentleScroll(() => {
     let el3 = document.getElementById('content');
     let top = 0;
     while(el3) { top += el3.offsetTop; el3 = el3.offsetParent; }
-    window.scrollTo({top: top - 60, behavior: 'smooth'});
-  }, 600);
+    window.scrollTo({top: top - 60, behavior: scrollBehavior()});
+  }, 600, 'tmdh-open');
   }catch(e){_tipEl().innerHTML='<span style=color:red>天门地户错误:'+e.message+'</span>';}
 }
 

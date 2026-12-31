@@ -8,6 +8,7 @@ import { shanxiangChart } from '../core/shanxiang-engine.js';
 import { recalcPalaceMarks } from '../core/palace-rules.js';
 import { buildPaipanGrid, colorSpan, wxSpan, anGanColor } from './grid-view.js';
 import { syncPanRowHeights, alignYinGan } from './grid-align.js';
+import { scheduleGentleScroll, scrollBehavior } from './gentle-scroll.js';
 
 let _xjuDegSaved = '', _xjuYearSaved = '0';
 
@@ -74,7 +75,7 @@ div.innerHTML=ui+parts.join('');
   div.querySelectorAll('input[name="xjuYear"]').forEach(r => { r.onchange = refreshXiangJu; });
   let xd2=div.querySelector('#xjuDeg'); if(xd2) xd2.onchange = function(){let v=parseInt(this.value);if(isNaN(v)||v<0)this.value=0;else if(v>359)this.value=359;refreshXiangJu();};
   let chgBtn=div.querySelector('[data-xj-refresh]'); if(chgBtn) chgBtn.onclick = refreshXiangJu;
-  if(!noScroll)setTimeout(() => {let btn=document.getElementById('btnXiangJu');if(btn){let top=btn.getBoundingClientRect().top+window.pageYOffset;let offset=34;/* 顶部模式栏高度 */window.scrollTo({top:top-offset,behavior:'smooth'});}},200);
+  if(!noScroll)scheduleGentleScroll(() => {let btn=document.getElementById('btnXiangJu');if(btn){let top=btn.getBoundingClientRect().top+(window.pageYOffset||0);let offset=34;/* 顶部模式栏高度 */window.scrollTo({top:top-offset,behavior:scrollBehavior()});}},200,'xj-open');
   // Re-align after display: row sync + yinGan alignment (统一复用 grid-align.js)
   setTimeout(() => {
     div.querySelectorAll('.xj-pan').forEach(pan => { syncPanRowHeights(pan); alignYinGan(pan); });

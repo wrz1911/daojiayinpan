@@ -28,6 +28,7 @@ import { escHtml } from './ui/format-util.js';
 import { termSpan as _termSpan } from './ui/term-tip.js';
 import { buildPaipanGrid, colorSpan, anGanColor, wxSpan as _wxSpanGrid } from './ui/grid-view.js';
 import { syncPanRowHeights, alignYinGan } from './ui/grid-align.js';
+import { scheduleGentleScroll, scrollBehavior } from './ui/gentle-scroll.js';
 import { recalcPalaceMarks } from './core/palace-rules.js';
 import { baziMainRows, baziJiaoYunBlock } from './qimen_bazi.js';
 import { baziChart as _baziChart, baziLiuYue as _baziLiuYue, baziLiuRi as _baziLiuRi, baziLiuShi as _baziLiuShi } from './core/bazi-engine.js';
@@ -276,16 +277,12 @@ function mingliYun(n, data) {
    按需求：流月与流日**不施加神煞**（仅列干支与节气/日期）。 */
 
 /* 展开新表后把它滚进视野 —— 流日/流时都在下方, 不滚用户看不到。
-   老 WebView 可能不支持 options 形式, 退回无参调用; 整体 try 兜底。 */
+   复用 gentle-scroll: 用户主动滑屏/点击/按键立即取消; 同组连续展开只滚最后一张表; reduced 模式不平滑滚动。 */
 function scrollIntoViewSoon(el) {
   if (!el) return;
-  setTimeout(function () {
-    try {
-      if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch (e) {
-      try { el.scrollIntoView(); } catch { /* 忽略 */ }
-    }
-  }, 40);
+  scheduleGentleScroll(function () {
+    try { if (el.scrollIntoView) el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' }); } catch { /* 忽略滚动异常 */ }
+  }, 40, 'ml-table');
 }
 
 function lyGrid(arr, cols, cellFn) {

@@ -44,6 +44,7 @@
     - CSS `@media (prefers-reduced-motion: reduce)` 除 `animation:none` 外，对纯 CSS 状态驱动的按压微缩放元素（`.btn`、顶栏胶囊、底栏按钮、金口诀宫位/起法胶囊、历史条目、心盘按钮等）关闭 `transform` 过渡、保留颜色/透明度过渡；**底部抽屉等由 JS 定时器管理生命周期的滑入滑出不可硬关 transition**（会造成视觉与定时器错位）；
     - 心盘编辑器 `.xp-btn` 按压回弹统一由 CSS 常态 `transition: transform .16s cubic-bezier(0.22,1,0.36,1)` 承担（原先松手后 WAAPI `scale(0.92→1)` 会先跳回 1 再缩回造成二段顿跳，已删，保留 `lightTap()` 震动）；
     - 外圈「十二长生」开启时宫内 `stateTian`/`stateDi` 小字与神将/玄女统一走 `playTextFadeIn(el, 180)` 纯 opacity 柔和淡入（无 transform，不影响阴干与宫格几何）。单独模块动画细节一律先经 `motion.js` 的 `prefersReducedMotion()` 判断，不散写 `matchMedia`。
+    - **延迟自动滚动统一走 `ui/gentle-scroll.js`**：任何展开面板后的自动定位滚动禁止裸写 `setTimeout(() => window.scrollTo(...), ms)`，改用 `scheduleGentleScroll(fn, delay, groupKey)`——延迟窗口内用户手指碰屏（`pointerdown`/`touchstart`）、滚轮（`wheel`）或按键（`keydown`）立即取消，绝不与用户抢屏幕；同一 `groupKey` 连续调用只保留最后一次（如连续展开不同大运/流年表只滚到最后一张表）；`behavior` 一律取 `scrollBehavior()`（系统减弱动态模式下返回 `'auto'` 立即定位，否则 `'smooth'`）。原 6 处裸 `setTimeout` 滚动（天门地户 600ms、移星换斗 20ms、向角度选局 200ms、金口诀 120ms、命理流年表 40ms）已全部收口，由 `test/ui-gentle-scroll.test.mjs` 守护。
 - **通用 CSS/表格教训**：
   - 表格内做视觉分组分行时，优先在**同一个 `<td>` 内放块级 `<div>`**，不要随意新增跨列 `<tr>`（新 `<tr>` 边框自成一块，视觉上像多塞了一个表格）。
   - 融合两个相邻表格区域时分隔线只留一条：注意 `#headTable td` 默认有四边 `border`，首行 cell 需 `border-top:none!important`；给 `.form-card` 补左右边框与表宽对齐。
