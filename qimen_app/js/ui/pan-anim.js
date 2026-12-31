@@ -44,8 +44,29 @@ export function playGridEntrance(onDone) {
       break;
     }
   });
+  playFrameAura();
   // 内容容器动画不影响 td 几何, 播完后回调再保险做一次幂等阴干对齐
   if (onDone) setTimeout(onDone, played ? 660 : 0);
+}
+
+/**
+ * 九宫铜框青玉内灵光消散(纯 WAAPI 一次性动画, 不写入内联 style, 不循环):
+ * inset 内阴影按 CSS 绘制顺序位于文字层之下, 不会遮挡任何宫位符号; 随 playGridEntrance 仅在非快照路径播放。
+ */
+function playFrameAura() {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  const frame = document.querySelector('#panWrap > #content table#pan');
+  if (!frame || typeof frame.animate !== 'function') return;
+  try {
+    frame.animate(
+      [
+        { boxShadow: 'inset 0 0 0 2px rgba(13, 194, 179, 0.42), inset 0 0 34px 6px rgba(13, 194, 179, 0.22)' },
+        { boxShadow: 'inset 0 0 0 1px rgba(222, 173, 104, 0.26), inset 0 0 12px 3px rgba(222, 173, 104, 0.10)', offset: 0.42 },
+        { boxShadow: 'inset 0 0 0 rgba(13, 194, 179, 0), inset 0 0 0 rgba(222, 173, 104, 0)' }
+      ],
+      { duration: 880, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+  } catch { /* 动效失败不影响排盘 */ }
 }
 
 // 起局值符宫光环点缀: 在主盘布阵淡入后, 给值符所在宫播一次柔和青金内光晕呼吸

@@ -442,9 +442,15 @@ test('motion + pan-anim: 原生 View Transition 运行期间状态标志正确�
     finishedResolvers.forEach(r => r());
     await sleep(5);
     assert.equal(isNativeViewTransitionRunning(), false, 'transition finished 后运行标志复位');
+    let frameAuraCount = 0, inlineStyleWrites = 0;
+    const fakeStyle = {};
+    Object.defineProperty(fakeStyle, 'boxShadow', { set() { inlineStyleWrites++; } });
+    globalThis.document.querySelector = (sel) => (sel.includes('table#pan') ? { animate(kf) { if (kf[0] && kf[0].boxShadow) frameAuraCount++; return {}; }, style: fakeStyle } : null);
     playGridEntrance(() => { doneCount++; });
     assert.ok(animatedCount > 0, '非 VT 状态下正常播放宫格入场');
     assert.equal(doneCount, 1, '正常入场播放时不提前触发 onDone');
+    assert.equal(frameAuraCount, 1, '非快照路径排盘时九宫铜框播放一次青玉内灵光消散动画');
+    assert.equal(inlineStyleWrites, 0, '纯 WAAPI 动画不写入元素内联 style.boxShadow');
 
     // 超时兜底: finished 永不 resolve 时 600ms 后标志也复位
     withViewTransition(() => {});

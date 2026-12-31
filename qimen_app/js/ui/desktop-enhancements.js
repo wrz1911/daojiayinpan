@@ -6,6 +6,7 @@
  */
 import { logErr } from './error-log.js';
 import { closeTopDismissLayer } from './dismiss-stack.js';
+import { withViewTransition } from './motion.js';
 
 export function initKeyShortcuts(doPanFn) {
 try {
@@ -45,7 +46,7 @@ try {
       i = i < 0 ? h.options.length - 1 : 0;
     }
     h.selectedIndex = i;
-    doPanFn();
+    withViewTransition(doPanFn);
   }
 
   document.addEventListener('keydown', function (e) {
