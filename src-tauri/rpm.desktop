@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=阴盘奇门遁甲
+Exec={{exec}}{{exec_arg}}
+Icon={{icon}}
+Categories=Utility;

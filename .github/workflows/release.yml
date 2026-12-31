@@ -135,8 +135,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y patchelf squashfs-tools zsync
-      - name: Tauri build (deb/rpm)
-        run: npx tauri build --bundles deb,rpm
+      - name: Tauri build (deb)
+        run: npx tauri build --bundles deb
+      - name: Tauri build (rpm)
+        # Tauri 2.12+ RPM bundler 强制包名 ASCII 开头(中文 productName 被 rpm crate 拒收):
+        # 此处单独覆盖 productName 打 rpm, 桌面菜单中文名由 src-tauri/rpm.desktop 固定保留(相对 src-tauri 解析路径)。
+        run: npx tauri build --bundles rpm --config '{"productName":"daojiayinpan","bundle":{"linux":{"rpm":{"desktopTemplate":"rpm.desktop"}}}}'
       - name: Tauri build (AppImage)
         continue-on-error: true
         run: |
