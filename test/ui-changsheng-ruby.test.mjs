@@ -109,5 +109,84 @@ test('长生状态拼音式注音: 悬浮干上方不占行高, 双干/寄干单
   assert.equal(st4.querySelectorAll('span').length, 2, 'reduced 下双干注音照常完整显示');
   assert.equal(animCalls.filter((c) => /^state(Tian|Di)\d+$/.test(c.id)).length, 0, 'reduced 下零注音动画');
   outer.showState();
+
+  // 4. 模拟真实宫格几何: 干字紧贴宫格左边框(距内左边线仅 1.5px), 注音绝不碰左/右/上/下边框且两列互不重叠
+  reduceOn = false;
+  const cellLeftAbs = 100, cellTopAbs = 200, cellW = 90, cellH = 88;
+  const tdEl = st4.closest('td') || st4.parentNode;
+  const opEl = st4.offsetParent || st4.parentNode; // 与产品代码 _renderCsRuby 相同的定位祖先口径
+  const origTdRect = tdEl.getBoundingClientRect;
+  const origOpRect = opEl.getBoundingClientRect;
+  const rectBox = (l, t, w, h) => ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h });
+  tdEl.getBoundingClientRect = () => rectBox(cellLeftAbs, cellTopAbs, cellW, cellH);
+  opEl.getBoundingClientRect = () => rectBox(cellLeftAbs, cellTopAbs, cellW, cellH); // 宫格 td 即定位盒(与真实布局一致)
+  const origRangeCreate = w.document.createRange;
+  const origThRect = w.document.getElementById('tian4').getBoundingClientRect;
+  const origDhRect = w.document.getElementById('di4').getBoundingClientRect;
+
+  const mkRangeFor = (topBase) => function () {
+    let sOff = 0;
+    return {
+      setStart(node, off) { sOff = off; },
+      setEnd() {},
+      getBoundingClientRect() {
+        const left = cellLeftAbs + 1.5 + (sOff >= 1 ? 14 : 0); // 干字左边缘距宫格内左边线仅 1.5px
+        return { left, top: topBase, width: 14, height: 20 };
+      }
+    };
+  };
+
+  for (const [kind, topBase] of [['tian', cellTopAbs + 31], ['di', cellTopAbs + 63]]) {
+    const host = kind === 'tian' ? w.document.getElementById('tian4') : w.document.getElementById('di4');
+    host.getBoundingClientRect = () => rectBox(cellLeftAbs + 1.5, topBase, 28, 20);
+    w.document.createRange = mkRangeFor(topBase);
+    outer.resetOuterStates(); // 复位开关确保下一次 showState 为开启
+    outer.showState();
+    const stEl = w.document.getElementById((kind === 'tian' ? 'stateTian' : 'stateDi') + '4');
+    const spans = Array.from(stEl.querySelectorAll('span'));
+    assert.equal(spans.length, 2, kind + ' 双干生成 2 个注音列');
+    // 统一换算到宫格内框局部坐标: anchor 在 stEl.style.left/top(相对 opEl 即宫格左上角), 子 span 中心相对 anchor 偏移 left
+    const leftB = 0, rightB = cellW, topB = 0, bottomB = cellH;
+    const boxes = spans.map(sp => {
+      const centerLocal = parseFloat(stEl.style.left) + parseFloat(sp.style.left);
+      const wNote = Array.from(sp.textContent).length * 8.5;
+      const tLocal = parseFloat(stEl.style.top);
+      return { l: centerLocal - wNote / 2, r: centerLocal + wNote / 2, t: tLocal, b: tLocal + 10.5, text: sp.textContent };
+    });
+    for (const b of boxes) {
+      assert.ok(b.l - leftB >= 3.4, `注音「${b.text}」左边缘离宫格左边框 >= 3.5px(实测 ${(b.l - leftB).toFixed(2)})`);
+      assert.ok(rightB - b.r >= 3.4, `注音「${b.text}」右边缘离宫格右边框 >= 3.5px(实测 ${(rightB - b.r).toFixed(2)})`);
+      assert.ok(b.t - topB >= 1.9, `注音「${b.text}」顶边离宫格上边框 >= 2px(实测 ${(b.t - topB).toFixed(2)})`);
+      assert.ok(bottomB - b.b >= 1.9, `注音「${b.text}」底边离宫格下边框 >= 2px(实测 ${(bottomB - b.b).toFixed(2)})`);
+    }
+    assert.ok(boxes[1].l - boxes[0].r >= 0.9, '两列注音词互不重叠且有净间距(实测缝 ' + (boxes[1].l - boxes[0].r).toFixed(2) + 'px)');
+    // 位置贴近性守护: 左列中心必须贴近第1干中心(1.5+7=8.5), 右列贴近第2干中心(22.5), 禁止因坐标系错误飞偏到宫格远端
+    const c0 = boxes[0].l + (boxes[0].r - boxes[0].l) / 2;
+    const c1 = boxes[1].l + (boxes[1].r - boxes[1].l) / 2;
+    assert.ok(Math.abs(c0 - 8.5) <= 6, `左列注音中心贴近第1干中心(干中心8.5, 实测注音中心${c0.toFixed(1)})`);
+    assert.ok(Math.abs(c1 - 22.5) <= 11, `右列注音中心贴近第2干中心(干中心22.5, 实测注音中心${c1.toFixed(1)})`);
+    // 再补验单干场景: 单干双字词在紧贴左边线时也不碰框
+    mock.gong4.tian = kind === 'tian' ? '丙' : mock.gong4.tian;
+    if (kind === 'tian') {
+      w.document.getElementById('tian4').getBoundingClientRect = () => rectBox(cellLeftAbs + 1.5, topBase, 14, 20);
+      outer.resetOuterStates();
+      outer.showState();
+      const stOne = w.document.getElementById('stateTian4');
+      const spOne = stOne.querySelector('span');
+      const wNote = Array.from(spOne.textContent).length * 8.5;
+      const centerLocal = parseFloat(stOne.style.left) + parseFloat(spOne.style.left);
+      assert.ok(centerLocal - wNote / 2 >= 3.4, '单干双字注音左边缘离左边框 >= 3.5px');
+      assert.ok(cellW - (centerLocal + wNote / 2) >= 3.4, '单干双字注音右边缘离右边框 >= 3.5px');
+      mock.gong4.tian = '丙戊'; // 还原
+    }
+    outer.showState();
+  }
+  tdEl.getBoundingClientRect = origTdRect;
+  opEl.getBoundingClientRect = origOpRect;
+  w.document.getElementById('tian4').getBoundingClientRect = origThRect;
+  w.document.getElementById('di4').getBoundingClientRect = origDhRect;
+  w.document.createRange = origRangeCreate;
+  outer.resetOuterStates();
+
   assert.equal(w.localStorage.getItem('qimen_errlog'), null, '全程零内部异常日志');
 });

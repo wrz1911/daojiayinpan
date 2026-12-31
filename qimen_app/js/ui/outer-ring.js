@@ -331,26 +331,67 @@ function _renderCsRuby(st, hostEl, ganStr, g, restoreCssText) {
   const noteFs = 8.5, noteH = 10.5;
   const idx = CS_IDX[g];
 
-  // 各干字精确中心; 双干最小中心距 18.5px 防两个 8.5px 双字词(约17px宽)相贴, 超出部分对称外扩
-  const c0 = rects[0].left + rects[0].width * 0.5;
-  let offsets = [0];
-  if (n >= 2) {
-    const c1 = rects[1].left + rects[1].width * 0.5;
-    const d = Math.max(c1 - c0, 12);
-    const extra = Math.max(0, 18.5 - d) * 0.5;
-    offsets = [-extra, d + extra];
-  }
-
-  let inner = '';
+  // 收集非空注音列(保持与原天干字下标一一对应)
+  const items = [];
   for (let k = 0; k < n; k++) {
     const row = CHANGSHENG[chars[k]];
     const note = (row && idx !== undefined && row[idx]) ? row[idx] : '';
     if (!note) continue;
-    inner += '<span style="position:absolute;left:' + offsets[k].toFixed(1) + 'px;top:0;transform:translateX(-50%);white-space:nowrap">' + note + '</span>';
+    const hw = (Array.from(note).length * noteFs) * 0.5; // 汉字全角字宽≈字号
+    items.push({ note, cx: rects[k].left + rects[k].width * 0.5, hw });
   }
-  const anchorLeft = (c0 - cr.left);
-  // 行盒顶置于字行盒顶上方 9px(高 10.5px), 视觉墨水离下方字笔画顶约 1px、离上方字笔画底约 6px
-  const anchorTop = (rects[0].top - cr.top) - 9;
+  if (!items.length) {
+    st.innerHTML = '';
+    st.style.cssText = restoreCssText;
+    return;
+  }
+
+  // 四向边框安全净距约束(苛刻要求: 长生文字绝不碰宫格边框线):
+  // 注音每个字的墨迹框严格收在所属宫格内框线之内, 水平离左/右边线 >= 3.5px, 垂直行盒离上/下边线 >= 2px;
+  // 多列时保持列间距恒为 D(两词不重叠), 整体在合法区间 [loX0, hiX0] 内取最贴近各干字中心的解。
+  const cell = (st.closest && st.closest('td')) || st.parentNode || st;
+  const tdR = cell && typeof cell.getBoundingClientRect === 'function' ? cell.getBoundingClientRect() : { width: 0, height: 0 };
+  const SAFE_X = 3.5, SAFE_Y = 2;
+  let centersLocal = [];
+  let anchorTop = (rects[0].top - cr.top) - 9;
+  if (tdR && tdR.width > 0) {
+    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(cell) : null;
+    const blw = cs ? (parseFloat(cs.borderLeftWidth) || 0) : 0;
+    const brw = cs ? (parseFloat(cs.borderRightWidth) || 0) : 0;
+    const btw = cs ? (parseFloat(cs.borderTopWidth) || 0) : 0;
+    const bbw = cs ? (parseFloat(cs.borderBottomWidth) || 0) : 0;
+    const leftB = (tdR.left + blw) - cr.left;
+    const rightB = (tdR.right - brw) - cr.left;
+    const topB = (tdR.top + btw) - cr.top;
+    const bottomB = (tdR.bottom - bbw) - cr.top;
+    if (items.length === 1) {
+      const lo = leftB + SAFE_X + items[0].hw, hi = rightB - SAFE_X - items[0].hw;
+      const cx = lo <= hi ? Math.min(Math.max(items[0].cx - cr.left, lo), hi) : (lo + hi) * 0.5;
+      centersLocal = [cx];
+    } else {
+      const it0 = items[0], it1 = items[1];
+      const D = Math.max(it0.hw + it1.hw + 1, 17.5); // 两词框至少留 1px 间隙(加字肩留白笔画净距约 2px)
+      const c0L = it0.cx - cr.left, c1L = it1.cx - cr.left;
+      const x0Ideal = (c1L - c0L) < D ? ((c0L + c1L) * 0.5 - D * 0.5) : c0L;
+      // x1 = x0 + D 恒成立, 四不等式: x0>=leftB+SAFE_X+hw0, x0>=leftB+SAFE_X+hw1-D, x0<=rightB-SAFE_X-hw0, x0<=rightB-SAFE_X-hw1-D
+      const loX0 = Math.max(leftB + SAFE_X + it0.hw, leftB + SAFE_X + it1.hw - D);
+      const hiX0 = Math.min(rightB - SAFE_X - it0.hw, rightB - SAFE_X - it1.hw - D);
+      const x0 = loX0 <= hiX0 ? Math.min(Math.max(x0Ideal, loX0), hiX0) : (loX0 + hiX0) * 0.5;
+      centersLocal = [x0, x0 + D];
+    }
+    const loT = topB + SAFE_Y, hiT = bottomB - SAFE_Y - noteH;
+    if (loT <= hiT) anchorTop = Math.min(Math.max(anchorTop, loT), hiT);
+  } else {
+    // jsdom 等无尺寸环境按理想字中心排布
+    centersLocal = items.length === 1 ? [(items[0].cx - cr.left)] : [(items[0].cx - cr.left) - 2, (items[1].cx - cr.left) + 2];
+  }
+
+  const anchorLeft = (tdR && tdR.width > 0) ? centersLocal[0] : (items[0].cx - cr.left);
+  let inner = '';
+  for (let k = 0; k < items.length; k++) {
+    const relLeft = centersLocal[k] - anchorLeft;
+    inner += '<span style="position:absolute;left:' + relLeft.toFixed(1) + 'px;top:0;transform:translateX(-50%);white-space:nowrap">' + items[k].note + '</span>';
+  }
   st.style.cssText = 'position:absolute;left:' + anchorLeft.toFixed(1) + 'px;top:' + anchorTop.toFixed(1) + 'px;' +
     'width:0;height:' + noteH + 'px;margin:0;padding:0;border:0;background:transparent;pointer-events:none;overflow:visible;' +
     'font-size:' + noteFs + 'px;line-height:' + noteH + 'px;color:var(--c-text-3);font-weight:normal;text-align:left;clear:none;z-index:2';
