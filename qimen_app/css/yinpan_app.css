@@ -1520,7 +1520,7 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 
 /* 心盘编辑器内部符号按钮: 颜色平滑过渡、按压微缩与选中胶囊微光(原有玻璃遮罩与 z-index:10005/10006 规则已齐备不重复定义) */
 #xpEditorCard .xp-btn{
-  transition:background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .2s ease;
+  transition:background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .2s ease, transform .16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 #xpEditorCard .xp-btn:active{ transform:scale(0.94); }
 #xpEditorCard .xp-btn[style*="--c-btn-bg"]{
@@ -1633,4 +1633,9 @@ select:focus-visible, input:focus-visible, button:focus-visible,
   #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::before,
   #topBar label:has(input[type=radio]:checked)::after,
   .xh-base, .xh-xian, .xh-hou{ animation:none !important; }
+  /* 纯 CSS 状态驱动的按压微缩放/位移动效在减弱动态模式下关闭 transform 过渡, 保留颜色/透明度柔和反馈 */
+  .btn, #topBar label, #bottomBar #barHistoryBtn, #bottomBar #barSaveBtn, #bottomBar #barAboutBtn,
+  #jinkoujueDIV [data-jkadv], #jinkoujueDIV [data-jk], [id^="palace_tab_"][id$="_tabs"] > span,
+  #sheetFilters .sheetFilterBtn, #sheetHistoryList > div, #sheetSaveBtn, #sheetCancelBtn,
+  #xpEditorCard .xp-btn, #xpAutoFillBtn, #xpJuBtn2, #xpJuBtn5, #xiangjuDIV [data-xj-refresh]{ transition-property:background-color, background, color, border-color, box-shadow, opacity !important; }
 }

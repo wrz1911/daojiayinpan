@@ -39,6 +39,11 @@
   - 中文字体就绪较晚时阴干对齐需重算（`fixYinGanAlign` 已补 `fonts.ready` 监听）。
   - **对齐逻辑单一来源（`ui/grid-align.js`）**：`syncPanRowHeights(scope)`（将 `#pan` 前三行高写入 `#leftTable`/`#rightTable`）与 `alignYinGan(scope, { applyBaseStyle, fontSize, lineHeight })` 供时/刻主盘（`15px`/`25px`）、移星换斗副盘（`applyBaseStyle:false` 只回写 `paddingTop`）、向角度选局（默认参数）、命理盘（`var(--pan-fs-sm)`/`var(--pan-lh-sm)`）四处共用；原有 4 份手写重复循环与 `qimen_mingli.js` 的 `_noAR` 垫片已删。
   - **金口诀渲染结构**：`toggleJinKouJue` 只负责开关状态/容器挂载/动效滚动（约 21 行，有 ≤45 行测试守护），具体渲染拆为 `jinkou-panel.js` 内 `_jkCellHtml`/`_jkGridCellsHtml`/`_jkInfoTableHtml`/`_jkInputAreaHtml`/`_renderJinKouPanel`；先起法报数区的 `#jkAdvNum` 外层容器**只由 `_jkAdvNumSection` 生成一次**，`_jkAdvNumHtml` 仅返回内部片段供 `_jkSetNum` 原地更新（防止双层同名 ID 嵌套且保持外层节点引用不变）。
+  - **减弱动态效果（`prefers-reduced-motion`）铁律与按压手感**：
+    - 所有 WAAPI `.animate()` 调用点所在函数（或外层闭包函数）必须有 `prefersReducedMotion()` / `reduced-motion` 守卫，由 `test/ui-reduced-motion-guard.test.mjs` 静态全仓扫描强制拦截，并用真实 DOM 模拟 reduced 开关做动态对照测试；
+    - CSS `@media (prefers-reduced-motion: reduce)` 除 `animation:none` 外，对纯 CSS 状态驱动的按压微缩放元素（`.btn`、顶栏胶囊、底栏按钮、金口诀宫位/起法胶囊、历史条目、心盘按钮等）关闭 `transform` 过渡、保留颜色/透明度过渡；**底部抽屉等由 JS 定时器管理生命周期的滑入滑出不可硬关 transition**（会造成视觉与定时器错位）；
+    - 心盘编辑器 `.xp-btn` 按压回弹统一由 CSS 常态 `transition: transform .16s cubic-bezier(0.22,1,0.36,1)` 承担（原先松手后 WAAPI `scale(0.92→1)` 会先跳回 1 再缩回造成二段顿跳，已删，保留 `lightTap()` 震动）；
+    - 外圈「十二长生」开启时宫内 `stateTian`/`stateDi` 小字与神将/玄女统一走 `playTextFadeIn(el, 180)` 纯 opacity 柔和淡入（无 transform，不影响阴干与宫格几何）。单独模块动画细节一律先经 `motion.js` 的 `prefersReducedMotion()` 判断，不散写 `matchMedia`。
 - **通用 CSS/表格教训**：
   - 表格内做视觉分组分行时，优先在**同一个 `<td>` 内放块级 `<div>`**，不要随意新增跨列 `<tr>`（新 `<tr>` 边框自成一块，视觉上像多塞了一个表格）。
   - 融合两个相邻表格区域时分隔线只留一条：注意 `#headTable td` 默认有四边 `border`，首行 cell 需 `border-top:none!important`；给 `.form-card` 补左右边框与表宽对齐。

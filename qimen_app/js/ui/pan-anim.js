@@ -6,7 +6,7 @@
  * 改为只对宫格内部的普通内容容器(.pan-cell div)播入场动画: 表格骨架、宫格边框与位置纹丝不动。
  * 若当前正处于原生 View Transition 快照过渡中(motion.js), 跳过本入场动画 —— 避免新快照截到半透明宫格导致发灰。
  */
-import { isNativeViewTransitionRunning } from './motion.js';
+import { isNativeViewTransitionRunning, prefersReducedMotion } from './motion.js';
 
 const RING_GONGS = [4, 9, 2, 7, 6, 1, 8, 3];
 
@@ -18,7 +18,7 @@ export function playGridEntrance(onDone) {
     if (onDone) onDone();
   };
   if (typeof document === 'undefined' || typeof window === 'undefined'
-      || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      || prefersReducedMotion()
       || isNativeViewTransitionRunning()) {
     doneOnce();
     return;
@@ -60,7 +60,7 @@ export function playGridEntrance(onDone) {
  * inset 内阴影按 CSS 绘制顺序位于文字层之下, 不会遮挡任何宫位符号; 随 playGridEntrance 仅在非快照路径播放。
  */
 function playFrameAura() {
-  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function' || prefersReducedMotion()) return;
   const frame = document.querySelector('#panWrap > #content table#pan');
   if (!frame || typeof frame.animate !== 'function') return;
   try {
@@ -77,8 +77,7 @@ function playFrameAura() {
 
 // 起局值符宫光环点缀: 在主盘布阵淡入后, 给值符所在宫播一次柔和青金内光晕呼吸
 export function playZhiFuAura(zhiFuGong) {
-  if (typeof document === 'undefined' || !zhiFuGong) return;
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (typeof document === 'undefined' || !zhiFuGong || prefersReducedMotion()) return;
   const list = document.querySelectorAll('#gong' + zhiFuGong);
   for (let i = 0; i < list.length; i++) {
     const el = list[i];
@@ -100,7 +99,7 @@ export function installRippleFx() {
   if (_rippleInstalled || typeof document === 'undefined') return;
   _rippleInstalled = true;
   document.addEventListener('click', (e) => {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (prefersReducedMotion()) return;
     const t = e.target && e.target.closest ? e.target.closest('td#gong1, td#gong2, td#gong3, td#gong4, td#gong6, td#gong7, td#gong8, td#gong9') : null;
     if (!t || (t.closest && t.closest('#yixinghuandouDIV, #xiangjuDIV'))) return;
     if (typeof t.animate !== 'function') return;

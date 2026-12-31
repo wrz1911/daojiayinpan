@@ -9,7 +9,7 @@
 import { QM } from '../core/constants.js';
 import { wxSpan } from './grid-view.js';
 import { logErr } from './error-log.js';
-import { playSoftFadeIn, playTextFadeIn } from './motion.js';
+import { playSoftFadeIn, playTextFadeIn, prefersReducedMotion } from './motion.js';
 import { lightTap } from './haptics.js';
 import {
   JK_WX_NAME, JK_ZHI_WX, jinkoujueChart, jinkoujueDun, jinkoujueYinKe,
@@ -154,7 +154,7 @@ function _jkPick(idx) {
 
 /* 选中宫格青玉内环点亮微光(纯 WAAPI 一次性动画, 结束自动回落到 CSS 静态选中环, 不写内联样式) */
 function playJkCellSelectGlow(cell) {
-  if (!cell || typeof cell.animate !== 'function') return;
+  if (!cell || typeof cell.animate !== 'function' || prefersReducedMotion()) return;
   try {
     cell.animate([
       { boxShadow: 'inset 0 0 0 2px rgba(13, 194, 179, 0.95), inset 0 0 24px rgba(13, 194, 179, 0.34)' },

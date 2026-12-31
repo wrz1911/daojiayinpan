@@ -147,10 +147,7 @@ function open(g) {
 	    let catKey = btn.getAttribute('data-cat');
 	    let val = btn.getAttribute('data-val');
     if (!catKey || val === null) return;
-    lightTap();
-    if (typeof btn.animate === 'function') {
-      try { btn.animate([{ transform: 'scale(0.92)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'cubic-bezier(0.22,1,0.36,1)' }); } catch { /* 忽略动效异常 */ }
-    }
+    lightTap();   // 按压回弹由 #xpEditorCard .xp-btn 的 CSS transform transition 平滑承担(按下/松开无跳变)
 
     // 设置数据
 		    xpData[g][catKey] = val;

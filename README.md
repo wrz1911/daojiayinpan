@@ -122,7 +122,7 @@ npm test                                            # 一键完整校验（改 J
 |------|------|
 | `qimen_app/yinpan.html` | 页面骨架（无内联 `<script>`、零内联 `on*=` 事件，CSP 友好） |
 | `qimen_app/js/core/` | **13 个纯计算模块**（奇门/刻盘、金口诀、八字、大运、神煞、山向、穿壬、心盘、先后天规则、历法封装等）：不含 DOM、纯函数 ESM，可直接在 Node/无头沙箱中对拍验证 |
-| `qimen_app/js/ui/` | **33 个独立 UI ESM 模块**：弹窗/抽屉、返回键关闭栈（`dismiss-stack.js`）、排盘与面板渲染、View Transition 动效（`motion.js`/`pan-anim.js`）、轻提示（`toast.js`）、10ms 触感（`haptics.js`）、背景星象（`compass-bg.js`）、盘面共享状态（`pan-state.js`）与启动初始化（`index.js`） |
+| `qimen_app/js/ui/` | **35 个顶层独立 UI ESM 模块**（另有 `ui/jk-help/` 帮助文案数据分片）：弹窗/抽屉、返回键关闭栈（`dismiss-stack.js`）、排盘与面板渲染、View Transition 与 WAAPI 动效（`motion.js`/`pan-anim.js`，全部尊重 `prefers-reduced-motion`）、轻提示（`toast.js`）、10ms 触感（`haptics.js`）、背景星象（`compass-bg.js`）、盘面共享状态（`pan-state.js`）、回放状态同步（`replay-sync.js`）、备份导入清洗（`import-guard.js`）与启动初始化（`index.js`） |
 | `qimen_app/js/yinpan_app.js` | **精简装配入口（约千行）**：显式 `import` 各模块并通过 `deps` 注入共享读取器/回调，不再向 `window` 挂载上百个业务全局函数 |
 | `scripts/bundle.mjs` | 基于 esbuild（`target: esnext`、`format: iife`、`minify: true`）把 ESM 依赖图打成单文件 `qimen_bundle.min.js`，HTML 仅引用该产物 |
 | `test/*.test.mjs` | 单元/集成测试与红线守护（无全局桥、零内联事件、存档兼容、术语弹窗返回栈、纯函数边界与竞态回归等） |

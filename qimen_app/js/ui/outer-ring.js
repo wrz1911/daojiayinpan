@@ -288,11 +288,11 @@ export function showState() {
     if (!p || !p.tian) continue;
     let gan = p.tian[0];
     let states = CHANGSHENG[gan];
-    if (states && idx !== undefined && st) st.innerHTML = '<span style="font-size:10px;color:var(--c-text-2)">'+states[idx]+'</span>';
+    if (states && idx !== undefined && st) { st.innerHTML = '<span style="font-size:10px;color:var(--c-text-2)">'+states[idx]+'</span>'; if (st.textContent) playTextFadeIn(st, 180); }
     if (p.di && sd) {
       let dgan = p.di[0];
       let dStates = CHANGSHENG[dgan];
-      if (dStates && idx !== undefined) sd.innerHTML = '<span style="font-size:10px;color:var(--c-text-2)">'+dStates[idx]+'</span>';
+      if (dStates && idx !== undefined) { sd.innerHTML = '<span style="font-size:10px;color:var(--c-text-2)">'+dStates[idx]+'</span>'; if (sd.textContent) playTextFadeIn(sd, 180); }
     }
   }
 }
