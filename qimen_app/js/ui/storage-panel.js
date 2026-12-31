@@ -256,7 +256,18 @@ function _renderHistorySheet(isRefresh = false) {
     });
     h += '</div></div>';
     if (!filtered.length) {
-      h += '<div style="padding:30px;color:var(--c-text-4);text-align:center">暂无记录</div>';
+      // 精致玉青空状态: 区分「从未保存过记录」与「当前筛选分类下无记录」, 给新手明确指引; 主文案保留「暂无记录」
+      const isAllEmpty = saved.length === 0;
+      const tip = isAllEmpty ? '排好盘后点击底部「保存」, 即可收藏到这里随时回看' : '当前筛选分类下暂无记录, 可点击上方「全部」查看全部存档';
+      const svg = '<svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true" style="margin:0 auto 10px;display:block;opacity:0.82">' +
+        '<circle cx="24" cy="24" r="21" stroke="rgba(13,168,155,0.45)" stroke-width="1.2"/>' +
+        '<circle cx="24" cy="24" r="17.5" stroke="rgba(222,173,104,0.65)" stroke-width="1" stroke-dasharray="2.5 3"/>' +
+        '<circle cx="24" cy="24" r="10" fill="rgba(13,194,179,0.12)" stroke="#0db5a6" stroke-width="1.3"/>' +
+        '<path d="M24 14 A10 10 0 0 1 24 34 A5 5 0 0 1 24 24 A5 5 0 0 0 24 14 Z" fill="#0db5a6" opacity="0.85"/>' +
+        '<circle cx="24" cy="19" r="1.8" fill="#0db5a6"/><circle cx="24" cy="29" r="1.8" fill="#f6f3ec"/></svg>';
+      h += '<div class="sheet-empty" style="padding:24px 18px 28px;text-align:center">' + svg +
+        '<div style="font-size:14px;font-weight:600;color:var(--c-text-2);margin-bottom:6px">暂无记录</div>' +
+        '<div style="font-size:12px;color:var(--c-text-4);line-height:1.6">' + tip + '</div></div>';
     } else {
       h += '<div style="padding:2px 16px 0;font-size:11px;color:var(--c-text-5);text-align:center">点击记录加载排盘</div>';
       h += '<div id="sheetHistoryList" style="padding:0 16px">';
@@ -421,6 +432,9 @@ function loadSaved(i) {
     renderBottomBar();
     bindActionButtons();
     setTimeout(fixAlign, 50);
+    lightTap();
+    const rawTitle = (r.title && String(r.title).trim()) ? String(r.title).trim() : '排盘记录';
+    showToast('已载入「' + (rawTitle.length > 26 ? rawTitle.slice(0, 26) + '…' : rawTitle) + '」');
   } catch(e){ logErr('loadSaved', e && e.message); }
 }
 

@@ -215,3 +215,55 @@ test('底部抽屉竞态守护: 关闭动画未完成时立即重开, 旧延迟�
   w.localStorage.removeItem('qimen_saved');
   w.close();
 });
+
+
+test('排盘历史空状态引导与回放成功 Toast: 区分全空/筛选空, 回放后浮出「已载入」提示且不拦截点击', async (t) => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  t.after(() => { try { w.localStorage.removeItem('qimen_errlog'); w.localStorage.removeItem('qimen_saved'); } catch {} try { w.close(); } catch {} });
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.scrollTo = () => {};
+  w.alert = () => {};
+  w.confirm = () => true;
+  w.eval(bundle);
+  await sleep(180);
+
+  w.localStorage.removeItem('qimen_saved');
+  // 1. 一条记录都没有时的空状态引导
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(60);
+  const sheet = w.document.getElementById('bottomSheet');
+  const emptyBox = sheet.querySelector('.sheet-empty');
+  assert.ok(emptyBox && emptyBox.innerHTML.includes('svg'), '全空时显示带太极图标的精致空状态卡');
+  assert.ok(emptyBox.textContent.includes('暂无记录') && emptyBox.textContent.includes('底部「保存」'), '全空文案含「暂无记录」与保存引导');
+  assert.ok(!sheet.querySelector('.sheetLoadBtn'), '空状态无回放按钮');
+
+  // 2. 造一条时盘记录并点回放 -> 验证 Toast「已载入」文本与安全性
+  w.__uiHandleBack(); // 关抽屉
+  await sleep(350);
+  w.__debug.setPanType(1);
+  w.__debug.doPan();
+  await sleep(80);
+  w.document.getElementById('barSaveBtn').click();
+  await sleep(50);
+  w.document.getElementById('sheetSaveName').value = '甲辰年出行决策';
+  w.document.getElementById('sheetSaveBtn').click();
+  await sleep(360);
+
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(60);
+  w.document.querySelector('#sheetHistoryList .sheetLoadBtn').click();
+  await sleep(60);
+  const toast = w.document.getElementById('qmToast');
+  assert.ok(toast, 'Toast 节点已创建');
+  assert.equal(toast.style.display, 'flex', '回放后 Toast 已显示');
+  assert.equal(toast.textContent, '已载入「甲辰年出行决策」', 'Toast 纯文本显示载入的记录标题');
+  assert.equal(toast.style.pointerEvents, 'none', 'Toast 保持穿透点击不遮挡');
+  w.localStorage.removeItem('qimen_saved');
+});
