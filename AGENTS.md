@@ -119,8 +119,9 @@
 ### macOS 远程调试环境（用户 2026-12-31 提供与补充，备查，非紧急任务）
 
 - **入口与分工**：内网 Mac 可直接 `ssh mac` 免密登录（已实测连通）；**Windows 构建不用本机管，留给 GitHub CI**。
-- **已验证硬件/系统/工具现状（2026-12-31 实测）**：
-  - Intel `x86_64`（非 Apple Silicon），macOS `26.7.3`；
+- **运行载体（用户 2026-12-31 说明）**：这台 Mac **其实是 macOS 虚拟机**（OpenCore / Acidanthera 引导，虚拟机型 `iMac20,1`，虚拟 CPU 透传 `Intel Core Ultra 7 270K Plus`），仅供开发验证用；**24 逻辑核 CPU、20 GiB 内存、系统盘 128 GiB（可用约 64 GiB，编译双架构 release 空间充足）**。
+- **已验证系统/工具现状（2026-12-31 实测）**：
+  - 虚拟 `x86_64` CPU（非 Apple Silicon，无法本机执行 arm64 slice），macOS `26.7.3`；
   - **Xcode 已装**：`Xcode 26.5 (Build 17F42)`，`xcode-select -p` 已正确指向 `/Applications/Xcode.app/Contents/Developer`；
   - **尚未安装**（登录 shell `zsh -lc` 与常见路径均查过）：Homebrew、Node/npm（`~/.nvm`、`/usr/local/bin` 均无）、Rust/rustup（`~/.cargo`、`~/.rustup` 均不存在）。届时安装 Rust 用 rustup 官方脚本、Node 用官方安装包或 nvm（装前与用户确认）。
 - **用户明确编译要求**：**编译「带 ARM 的通用包」（Universal 双架构 `universal-apple-darwin`，同时包含 `x86_64` + `arm64` 两个 slice），不要只编 x86 原生单架构**；Rust 需 `rustup target add x86_64-apple-darwin aarch64-apple-darwin` 两个目标，Tauri 构建带 `--target universal-apple-darwin`（如 `npx tauri build --bundles dmg --target universal-apple-darwin`）。
