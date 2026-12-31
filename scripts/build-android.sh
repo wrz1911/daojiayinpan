@@ -443,11 +443,32 @@ public class NativeSharePlugin extends Plugin {
             call.reject("share failed: " + e.getMessage(), e);
         }
     }
+
+    // 在系统默认浏览器打开外部网页(带 CATEGORY_BROWSABLE 确保交给浏览器而非 GitHub App 等应用拦截;
+    // 不用强制 createChooser, 有默认浏览器直接唤起默认浏览器; 仅放行 http/https 安全链接)
+    @PluginMethod
+    public void openExternal(PluginCall call) {
+        String url = call.getString("url", "");
+        if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) {
+            call.reject("invalid url");
+            return;
+        }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addCategory(Intent.CATEGORY_BROWSABLE);
+            getContext().startActivity(i);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("open external failed: " + e.getMessage(), e);
+        }
+    }
 }
 NSPEOF
 
 grep -q 'registerPlugin(NativeSharePlugin.class)' "$mainAct" && grep -q 'OnBackPressedCallback' "$mainAct" && grep -q 'WindowInsetsCompat.Type.ime()' "$mainAct" && grep -q 'import com.getcapacitor.PluginMethod;' "$nsp" \
-  && grep -q 'ACTION_SEND' "$nsp" || Die 'MainActivity / NativeSharePlugin 写入回读校验失败'
+  && grep -q 'ACTION_SEND' "$nsp" && grep -q 'public void openExternal' "$nsp" && grep -q 'CATEGORY_BROWSABLE' "$nsp" || Die 'MainActivity / NativeSharePlugin 写入回读校验失败'
 Ok 'MainActivity(Cap9 edge-to-edge + setTextZoom100) + NativeSharePlugin(Cap9 PluginMethod) 写入并核验通过'
 
 # ---------- 6. 版本号与签名 ----------
