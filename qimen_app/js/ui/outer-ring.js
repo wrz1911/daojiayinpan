@@ -274,27 +274,141 @@ export function xuanNv16() {
   } catch (e) { _tipEl().innerHTML = '<span style=color:red>玄女16诀错误:' + e.message + '</span>'; }
 }
 
+/* 单串天干的「拼音式注音」渲染(参考新版原生 yinpanqimen 的 ypq.palace.stage):
+   注音层绝对定位悬浮在干字正上方, 不参与宫格行高与垂直对齐(不挤九星/门/阴干);
+   用 Range 直接测每个干字的真实屏幕矩形(不受容器宽/四害内层 span/字体行距留白影响),
+   使注音笔画紧贴下方所属干字(约1px)、与上方一行字笔画保持充足净距;
+   双干/寄干每个干字独立一列, 仅在两字中心距过窄时对称微扩防注音词粘连。 */
+function _collectTextNodes(el, out) {
+  const kids = el.childNodes || [];
+  for (let i = 0; i < kids.length; i++) {
+    const nd = kids[i];
+    if (nd.nodeType === 3) out.push(nd);
+    else if (nd.childNodes && nd.childNodes.length) _collectTextNodes(nd, out);
+  }
+}
+
+function _measureStemCharRects(hostEl, wantCount) {
+  const rects = [];
+  if (typeof document !== 'undefined' && typeof document.createRange === 'function') {
+    const textNodes = [];
+    _collectTextNodes(hostEl, textNodes);
+    for (const node of textNodes) {
+      if (rects.length >= wantCount) break;
+      const text = node.nodeValue || '';
+      for (let i = 0; i < text.length && rects.length < wantCount; i++) {
+        if (!text[i].trim()) continue;
+        const r = document.createRange();
+        if (!r || typeof r.getBoundingClientRect !== 'function') break;
+        r.setStart(node, i);
+        r.setEnd(node, i + 1);
+        const b = r.getBoundingClientRect();
+        if (b && b.width > 0) rects.push({ left: b.left, top: b.top, width: b.width });
+      }
+    }
+  }
+  if (!rects.length) {
+    // jsdom 等无排版引擎环境回退按元素盒估算 wantCount 个字位, 保证双干/寄干测试路径一致
+    const hr = hostEl.getBoundingClientRect();
+    const w = hr.width > 0 ? (hr.width / Math.max(1, wantCount)) : 15;
+    const baseLeft = hr.width > 0 ? hr.left : (hr.left || 0);
+    for (let k = 0; k < wantCount; k++) rects.push({ left: baseLeft + k * w, top: hr.top || 0, width: w });
+  }
+  return rects;
+}
+
+function _renderCsRuby(st, hostEl, ganStr, g, restoreCssText) {
+  const chars = Array.from(String(ganStr || '').replace(/\s/g, '')).slice(0, 2);
+  if (!chars.length || !hostEl || typeof hostEl.getBoundingClientRect !== 'function') {
+    st.innerHTML = '';
+    st.style.cssText = restoreCssText;
+    return;
+  }
+  const rects = _measureStemCharRects(hostEl, chars.length);
+  const n = Math.min(chars.length, rects.length);
+  const op = st.offsetParent || st.parentNode;
+  const cr = op && typeof op.getBoundingClientRect === 'function' ? op.getBoundingClientRect() : { left: 0, top: 0 };
+  const noteFs = 8.5, noteH = 10.5;
+  const idx = CS_IDX[g];
+
+  // 各干字精确中心; 双干最小中心距 18.5px 防两个 8.5px 双字词(约17px宽)相贴, 超出部分对称外扩
+  const c0 = rects[0].left + rects[0].width * 0.5;
+  let offsets = [0];
+  if (n >= 2) {
+    const c1 = rects[1].left + rects[1].width * 0.5;
+    const d = Math.max(c1 - c0, 12);
+    const extra = Math.max(0, 18.5 - d) * 0.5;
+    offsets = [-extra, d + extra];
+  }
+
+  let inner = '';
+  for (let k = 0; k < n; k++) {
+    const row = CHANGSHENG[chars[k]];
+    const note = (row && idx !== undefined && row[idx]) ? row[idx] : '';
+    if (!note) continue;
+    inner += '<span style="position:absolute;left:' + offsets[k].toFixed(1) + 'px;top:0;transform:translateX(-50%);white-space:nowrap">' + note + '</span>';
+  }
+  const anchorLeft = (c0 - cr.left);
+  // 行盒顶置于字行盒顶上方 9px(高 10.5px), 视觉墨水离下方字笔画顶约 1px、离上方字笔画底约 6px
+  const anchorTop = (rects[0].top - cr.top) - 9;
+  st.style.cssText = 'position:absolute;left:' + anchorLeft.toFixed(1) + 'px;top:' + anchorTop.toFixed(1) + 'px;' +
+    'width:0;height:' + noteH + 'px;margin:0;padding:0;border:0;background:transparent;pointer-events:none;overflow:visible;' +
+    'font-size:' + noteFs + 'px;line-height:' + noteH + 'px;color:var(--c-text-3);font-weight:normal;text-align:left;clear:none;z-index:2';
+  st.innerHTML = inner;
+}
+
+function _renderAllCsRuby() {
+  const pals = _palaces();
+  if (!pals) return;
+  for (let g = 1; g <= 9; g++) {
+    if (g === 5) continue;
+    const st = document.getElementById('stateTian' + g);
+    const sd = document.getElementById('stateDi' + g);
+    const th = document.getElementById('tian' + g);
+    const dh = document.getElementById('di' + g);
+    const p = pals['gong' + g];
+    const defT = 'position:absolute;top:25%;left:1px;font-size:10px;color:var(--c-text-3)';
+    const defD = 'position:absolute;bottom:26%;left:1px;font-size:10px;color:var(--c-text-3)';
+    if (p && st) _renderCsRuby(st, th, p.tian || '', g, defT);
+    else if (st) { st.innerHTML = ''; st.style.cssText = defT; }
+    if (p && sd) _renderCsRuby(sd, dh, p.di || '', g, defD);
+    else if (sd) { sd.innerHTML = ''; sd.style.cssText = defD; }
+  }
+}
+
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('resize', () => { if (_stateShowing) _renderAllCsRuby(); }, { passive: true });
+}
+
 export function showState() {
   lightTap();
   if (!_palaces()) return;
   _stateShowing = !_stateShowing;
   syncToggleBtns();
-  for(let g = 1; g <= 9; g++) {
-    if (g === 5) continue;
-    let st = document.getElementById('stateTian'+g);
-    let sd = document.getElementById('stateDi'+g);
-    let idx = CS_IDX[g];
-    if (!_stateShowing) { if (st) st.innerHTML = ''; if (sd) sd.innerHTML = ''; continue; }
-    let p = _palaces()['gong'+g];
-    if (!p || !p.tian) continue;
-    let gan = p.tian[0];
-    let states = CHANGSHENG[gan];
-    if (states && idx !== undefined && st) { st.innerHTML = '<span style="font-size:10px;color:var(--c-text-2)">'+states[idx]+'</span>'; if (st.textContent) playTextFadeIn(st, 180); }
-    if (p.di && sd) {
-      let dgan = p.di[0];
-      let dStates = CHANGSHENG[dgan];
-      if (dStates && idx !== undefined) { sd.innerHTML = '<span style="font-size:10px;color:var(--c-text-2)">'+dStates[idx]+'</span>'; if (sd.textContent) playTextFadeIn(sd, 180); }
+  if (!_stateShowing) {
+    const defT = 'position:absolute;top:25%;left:1px;font-size:10px;color:var(--c-text-3)';
+    const defD = 'position:absolute;bottom:26%;left:1px;font-size:10px;color:var(--c-text-3)';
+    for (let g = 1; g <= 9; g++) {
+      if (g === 5) continue;
+      const st = document.getElementById('stateTian' + g);
+      const sd = document.getElementById('stateDi' + g);
+      if (st) { st.innerHTML = ''; st.style.cssText = defT; }
+      if (sd) { sd.innerHTML = ''; sd.style.cssText = defD; }
     }
+    return;
+  }
+  _renderAllCsRuby();
+  // 开启瞬间各宫注音纯 opacity 柔和淡入(playTextFadeIn 自带 prefers-reduced-motion 守卫, 不碰 transform)
+  for (let g = 1; g <= 9; g++) {
+    if (g === 5) continue;
+    const st = document.getElementById('stateTian' + g);
+    const sd = document.getElementById('stateDi' + g);
+    if (st && st.innerHTML) playTextFadeIn(st, 180);
+    if (sd && sd.innerHTML) playTextFadeIn(sd, 180);
+  }
+  // 中文字体晚就绪导致字宽微变时幂等重定位一次(不开关状态不闪动)
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => { if (_stateShowing) _renderAllCsRuby(); }).catch(() => {});
   }
 }
 
