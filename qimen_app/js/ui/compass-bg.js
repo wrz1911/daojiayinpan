@@ -64,11 +64,8 @@ function drawCloud(ctx, ox, oy, scale, color) {
 }
 
 
-// 流星池(最多 2 颗同时在空, 每 3.5~6 秒划一颗, 生命周期约 0.9 秒)
-const meteors = [];
-let lastMeteorSpawn = -10;
-
-function spawnMeteor(tSec, w, h) {
+// 流星池状态由调用方(initCompassBg 闭包)显式传入, 不放在模块级共享, 符合单一数据源与多实例隔离
+function spawnMeteor(pool, tSec, w, h) {
   // 从顶部偏左/中上方斜向右下或左下划过(带随机种子确定性分布)
   const seed = Math.abs(Math.sin(tSec * 12.9898) * 43758.5453) % 1;
   const goRight = seed > 0.5;
@@ -76,15 +73,15 @@ function spawnMeteor(tSec, w, h) {
   const sy = h * (0.06 + seed * 0.16);
   const vx = (goRight ? 1 : -1) * (420 + seed * 180);
   const vy = 210 + seed * 90;
-  meteors.push({ sx, sy, vx, vy, born: tSec, life: 0.95 });
+  pool.list.push({ sx, sy, vx, vy, born: tSec, life: 0.95 });
 }
 
-function drawMeteors(ctx, tSec, dark, vw, vh) {
-  if (tSec - lastMeteorSpawn > 4.2) { spawnMeteor(tSec, vw, vh); lastMeteorSpawn = tSec; }
-  for (let i = meteors.length - 1; i >= 0; i--) {
-    const m = meteors[i];
+function drawMeteors(ctx, pool, tSec, dark, vw, vh) {
+  if (tSec - pool.lastSpawn > 4.2) { spawnMeteor(pool, tSec, vw, vh); pool.lastSpawn = tSec; }
+  for (let i = pool.list.length - 1; i >= 0; i--) {
+    const m = pool.list[i];
     const age = tSec - m.born;
-    if (age > m.life) { meteors.splice(i, 1); continue; }
+    if (age > m.life) { pool.list.splice(i, 1); continue; }
     const t = age / m.life;
     const alpha = Math.sin(Math.PI * t) * (dark ? 0.85 : 0.62);
     const hx = m.sx + m.vx * age, hy = m.sy + m.vy * age;
@@ -107,7 +104,7 @@ function drawMeteors(ctx, tSec, dark, vw, vh) {
   }
 }
 
-function renderNebula(ctx, w, h, tSec, dark) {
+function renderNebula(ctx, meteorPool, w, h, tSec, dark) {
   ctx.clearRect(0, 0, w, h);
 
   // 1. 三团漂移星云径向光晕(青玉、暖金、淡青)
@@ -140,7 +137,7 @@ function renderNebula(ctx, w, h, tSec, dark) {
   drawConstellation(ctx, NANDOU, w * 0.82, h * 0.79 - drift * 10, sc * 0.78, -slowRot, lineCol, dotCol, glowCol, 2.1, tSec);
 
   // 2.4 流星划过天际
-  drawMeteors(ctx, tSec, dark, w, h);
+  drawMeteors(ctx, meteorPool, tSec, dark, w, h);
 
   // 2.5 道家祥云金线纹(置于左右两侧与下方留白处, 半透明不抢戏)
   const cloudCol = dark ? 'rgba(228, 188, 110, 0.18)' : 'rgba(186, 134, 52, 0.18)';
@@ -190,6 +187,11 @@ export function initCompassBg() {
 
   let w = 0, h = 0, rafId = 0, startTs = 0, lastDrawTs = 0, pausedAt = 0;
   const MIN_FRAME_MS = 83; // 约 12fps 更新星云慢动画, 极低功耗不抢主线程
+  const meteorPool = { list: [], lastSpawn: -10 }; // 流星池单一实例状态, 收在控制器闭包内
+  // 缓存 MediaQueryList 实例, 避免每帧 matchMedia 分配新对象; 同时用于动态响应偏好变化
+  const darkMq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  const motionMq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const isReducedMotion = () => !!(motionMq && motionMq.matches);
 
   function resize() {
     const dpr = Math.min(1.5, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
@@ -201,25 +203,25 @@ export function initCompassBg() {
   }
 
   function isDark() {
-    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    return !!(darkMq && darkMq.matches);
   }
 
   function drawNow(nowMs) {
     if (!startTs) startTs = nowMs - 3000;
-    renderNebula(ctx, w, h, (nowMs - startTs) / 1000, isDark());
+    renderNebula(ctx, meteorPool, w, h, (nowMs - startTs) / 1000, isDark());
   }
 
   function frame(nowMs) {
     rafId = 0;
-    if (document.hidden) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { drawNow(nowMs); return; }
+    if (document.hidden || isReducedMotion()) return;
     rafId = requestAnimationFrame(frame);
     if (nowMs - lastDrawTs < MIN_FRAME_MS) return;
     lastDrawTs = nowMs;
     drawNow(nowMs);
   }
 
-  function kick() { if (!rafId && !document.hidden) rafId = requestAnimationFrame(frame); }
+  function stopLoop() { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } }
+  function kick() { if (!rafId && !document.hidden && !isReducedMotion()) rafId = requestAnimationFrame(frame); }
 
   resize();
   drawNow(performance.now());
@@ -228,7 +230,7 @@ export function initCompassBg() {
   window.addEventListener('resize', () => { resize(); drawNow(performance.now()); kick(); }, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      stopLoop();
       pausedAt = performance.now();
     } else {
       if (pausedAt) { startTs += performance.now() - pausedAt; pausedAt = 0; }
@@ -236,8 +238,15 @@ export function initCompassBg() {
     }
   });
 
-  if (window.matchMedia) {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    if (mq.addEventListener) mq.addEventListener('change', () => { drawNow(performance.now()); kick(); });
+  // 运行期间用户中途切换「减少动态效果」: 开启时立即停止 rAF 只留一帧静态(零循环耗电), 关闭时恢复慢动画
+  if (motionMq && motionMq.addEventListener) {
+    motionMq.addEventListener('change', () => {
+      stopLoop();
+      drawNow(performance.now());
+      kick();
+    });
+  }
+  if (darkMq && darkMq.addEventListener) {
+    darkMq.addEventListener('change', () => { drawNow(performance.now()); kick(); });
   }
 }

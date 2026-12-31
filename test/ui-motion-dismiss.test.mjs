@@ -194,6 +194,88 @@ test('华丽视觉动效模块安全契约: 非 DOM/不支持 WAAPI 环境下初
   assert.doesNotThrow(() => installRippleFx());
 });
 
+test('compass-bg: reduced-motion 运行时切换零 rAF 空转、恢复动画、后台暂停与幂等注入', async () => {
+  // 用带查询串的 ESM specifier 获取独立模块实例, 避开模块内单例 _inited 缓存
+  const { initCompassBg } = await import('../qimen_app/js/ui/compass-bg.js?fresh=' + Date.now());
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
+  const w = dom.window;
+  const d = w.document;
+
+  let motionListeners = [];
+  const motionMq = {
+    matches: false,
+    addEventListener(type, fn) { if (type === 'change') motionListeners.push(fn); },
+  };
+  const darkMq = { matches: false, addEventListener() {} };
+  w.matchMedia = (q) => (q.includes('prefers-reduced-motion') ? motionMq : darkMq);
+
+  // mock Canvas 2D context 记录绘制帧数
+  let drawFrames = 0;
+  const noop = () => {};
+  const fakeCtx = new Proxy({ createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }) }, {
+    get(t, k) {
+      if (k === 'clearRect') return () => { drawFrames++; };
+      return t[k] || noop;
+    },
+    set(t, k, v) { t[k] = v; return true; },
+  });
+  w.HTMLCanvasElement.prototype.getContext = () => fakeCtx;
+
+  // 可控 rAF 队列
+  let rafSeq = 1;
+  const rafQueue = new Map();
+  const prev = {
+    doc: globalThis.document, win: globalThis.window,
+    raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame,
+  };
+  globalThis.document = d;
+  globalThis.window = w;
+  globalThis.requestAnimationFrame = (cb) => { const id = rafSeq++; rafQueue.set(id, cb); return id; };
+  globalThis.cancelAnimationFrame = (id) => { rafQueue.delete(id); };
+  const flushFrames = (n, stepMs = 100) => {
+    for (let i = 0; i < n; i++) {
+      const entries = Array.from(rafQueue.entries());
+      rafQueue.clear();
+      const now = 1000 + i * stepMs;
+      for (const [, cb] of entries) cb(now);
+    }
+  };
+
+  try {
+    initCompassBg();
+    initCompassBg(); // 幂等
+    assert.equal(d.querySelectorAll('#qmCompassBg').length, 1, '重复 init 只注入一张背景 canvas');
+    assert.equal(motionListeners.length, 1, '注册了 reduced-motion change 监听');
+    flushFrames(3);
+    assert.ok(rafQueue.size >= 1, '正常模式下动画循环在 rAF 队列中持续调度');
+
+    // 运行中开启 prefers-reduced-motion
+    motionMq.matches = true;
+    for (const fn of motionListeners) fn({ matches: true });
+    assert.equal(rafQueue.size, 0, '开启减少动态效果后 rAF 队列立即清空停止循环');
+    const staticFrames = drawFrames;
+    flushFrames(5);
+    assert.equal(drawFrames, staticFrames, '静态画面下多帧时钟推进不再重绘(零 rAF 空转耗电)');
+
+    // 切后台 visibilitychange(非 reduce 下)与恢复
+    motionMq.matches = false;
+    for (const fn of motionListeners) fn({ matches: false });
+    assert.ok(rafQueue.size > 0, '关闭减少动态效果后动画恢复调度');
+    Object.defineProperty(d, 'hidden', { configurable: true, value: true });
+    d.dispatchEvent(new w.Event('visibilitychange'));
+    assert.equal(rafQueue.size, 0, '页面进入后台立即取消 rAF 暂停');
+    Object.defineProperty(d, 'hidden', { configurable: true, value: false });
+    d.dispatchEvent(new w.Event('visibilitychange'));
+    assert.ok(rafQueue.size > 0, '回到前台恢复动画循环');
+  } finally {
+    if (prev.doc === undefined) delete globalThis.document; else globalThis.document = prev.doc;
+    if (prev.win === undefined) delete globalThis.window; else globalThis.window = prev.win;
+    if (prev.raf === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = prev.raf;
+    if (prev.caf === undefined) delete globalThis.cancelAnimationFrame; else globalThis.cancelAnimationFrame = prev.caf;
+    dom.window.close();
+  }
+});
+
 test('真实 bundle: 换时辰/换日期下拉 onchange 在 jsdom(非 Chromium UA) 下同步触发排盘并更新盘面', async () => {
   const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
   const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
