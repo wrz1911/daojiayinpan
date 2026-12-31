@@ -11,10 +11,16 @@ import { isNativeViewTransitionRunning } from './motion.js';
 const RING_GONGS = [4, 9, 2, 7, 6, 1, 8, 3];
 
 export function playGridEntrance(onDone) {
+  let doneCalled = false;
+  const doneOnce = () => {
+    if (doneCalled) return;
+    doneCalled = true;
+    if (onDone) onDone();
+  };
   if (typeof document === 'undefined' || typeof window === 'undefined'
       || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
       || isNativeViewTransitionRunning()) {
-    if (onDone) onDone();
+    doneOnce();
     return;
   }
 
@@ -27,7 +33,7 @@ export function playGridEntrance(onDone) {
       // 优先作用于宫格内普通 div(.pan-cell), 避免 <td> transform 合成层副作用
       const target = (el.querySelector && el.querySelector('.pan-cell')) || null;
       const animEl = target && typeof target.animate === 'function' ? target : el;
-      if (typeof animEl.animate !== 'function') { if (onDone) onDone(); return; }
+      if (typeof animEl.animate !== 'function') { doneOnce(); return; }
       if (animEl === el) {
         // 兜底无 .pan-cell 时只对 td 播 opacity, 绝不加 transform
         animEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: idx * 36, easing: 'ease-out' });
@@ -46,7 +52,7 @@ export function playGridEntrance(onDone) {
   });
   playFrameAura();
   // 内容容器动画不影响 td 几何, 播完后回调再保险做一次幂等阴干对齐
-  if (onDone) setTimeout(onDone, played ? 660 : 0);
+  if (onDone) { const t = setTimeout(doneOnce, played ? 660 : 0); if (t && typeof t.unref === 'function') t.unref(); }
 }
 
 /**

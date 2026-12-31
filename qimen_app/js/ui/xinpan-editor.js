@@ -12,7 +12,7 @@ import { lightTap } from './haptics.js';
 const GONG_NAMES = {1:'坎',2:'坤',3:'震',4:'巽',6:'乾',7:'兑',8:'艮',9:'离'};
 
 export function createXinpanEditor(deps) {
-  const { getXpData, getXpManual, getYinYang, setCalcJu, setEditGong, onRerender, onAutoFill } = deps;
+  const { getXpData, getYinYang, setCalcJu, setEditGong, onRerender, onAutoFill } = deps;
 
 function openJuSelect(gan) {
   const isYin = getYinYang();
@@ -48,6 +48,7 @@ function openJuSelect(gan) {
   let popJu = null;
   const closeJu = () => {
     lightTap();
+    onRerender();
     if (popJu) { popJu(); popJu = null; }
     playDialogExit(dlg, () => { if (dlg.parentNode) dlg.parentNode.removeChild(dlg); });
   };
@@ -152,8 +153,7 @@ function open(g) {
     }
 
     // 设置数据
-	    getXpManual()[g] = true;
-	    xpData[g][catKey] = val;
+		    xpData[g][catKey] = val;
 	    d[catKey] = val;
 	    // 干变更时清除旧寄干（局可能已变，旧寄干无效）
 	    if (catKey === 'di') { xpData[g].di2 = ''; d.di2 = ''; }
@@ -193,5 +193,5 @@ function open(g) {
 
 	
 
-  return { open, openJuSelect };
+  return { open };
 }

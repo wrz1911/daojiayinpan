@@ -13,7 +13,7 @@ export function initGridViewMaps(maps) {
 }
 
 /** 四害逐字着色 span(刑紫/墓棕/刑墓蓝) */
-export function siHaiSpan(ch, isXing, isMu) {
+function siHaiSpan(ch, isXing, isMu) {
   if (!ch) return '';
   if (isXing && isMu) return '<span class="cx-xingmu">' + ch + '</span>';
   if (isXing) return '<span class="cx-xing">' + ch + '</span>';

@@ -8,7 +8,7 @@
 const STORAGE_KEY = 'qimen_errlog';
 import { showToast } from './toast.js';
 let _errLog = [];
-try { _errLog = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) { _errLog = []; }
+try { _errLog = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { _errLog = []; }
 
 export function logErr(src, msg) {
   try {
@@ -28,11 +28,11 @@ export function logErr(src, msg) {
           if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt); }
           _errLog = []; localStorage.removeItem(STORAGE_KEY);
           this.remove(); showToast('错误日志已复制到剪贴板并清空\n请粘贴给开发者', 2600);
-        } catch (e2) {}
+        } catch {}
       });
       document.body.appendChild(bad);
     }
-  } catch (e) {}
+  } catch {}
 }
 
 let _handlersInstalled = false;

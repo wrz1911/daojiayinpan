@@ -33,14 +33,14 @@ const dec = (s) => String(s == null ? '' : s);
 
     let bz = null;
     try { bz = computeBaZiDaYun({ year: year, month: month, day: day, hour: hour, minute: minute, gender: gender, nowYear: nowYear }); }
-    catch (e) { bz = null; }
+    catch { bz = null; }
 
     /* 完整八字盘（含四柱 pillars 的纳音等）—— 大运/流年神煞要按"本命四柱 + 运年干支"
        一起判定，光有 computeBaZiDaYun 的结果不够；点击释义也需要 pillars。 */
     let bzFull = null;
     try {
       bzFull = baziChart({ year: year, month: month, day: day, hour: hour, minute: minute, gender: gender, nowYear: nowYear });
-    } catch (e) { bzFull = null; }
+    } catch { bzFull = null; }
 
     // 四柱 —— qimenChart 的 sizhu 是**对象**(与 chuanRenChart 的字符串不同)
     let gzOf = function (k) { return dec(qr.sizhu && qr.sizhu[k] && qr.sizhu[k].ganZhi); };

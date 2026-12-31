@@ -1,11 +1,8 @@
 /* 八字信息渲染(展示层 ESM 模块) —— 纯数据计算由 ./core/bazi-engine.js 提供
  * 导出 baziMainRows / baziJiaoYunBlock 供命理渲染直接 import; renderBazi / showBaziPan 为保留的备用传统版式。
  */
-import { logErr } from './ui/error-log.js';
 import { termSpan as _termSpan } from './ui/term-tip.js';
-import { baziChart as _baziChart } from './core/bazi-engine.js';
 import { QM } from './core/constants.js';
-import { getSessionTime } from './ui/session-time.js';
 
 const GAN = '甲乙丙丁戊己庚辛壬癸'.split('');
 const ZHI = '子丑寅卯辰巳午未申酉戌亥'.split('');
@@ -15,7 +12,6 @@ function wxColorOf(ch) {
   return WX_VAR[of[ch]] || 'var(--c-text)';
 }
 const GAN_COLOR = GAN.map(wxColorOf);
-const ZHI_COLOR = ZHI.map(wxColorOf);
 const SHISHEN_ABBR = {
   '比肩': '比', '劫财': '劫', '食神': '食', '伤官': '伤', '偏财': '才',
   '正财': '财', '七杀': '杀', '正官': '官', '偏印': '枭', '正印': '印'
@@ -125,97 +121,4 @@ function baziJiaoYunBlock(bz) {
 }
 
 /* ══════════════ 渲染(传统模式) ══════════════ */
-/* ⚠ 备用；当前无入口(全项目无调用): 仅被下面的 showBaziPan() 调用, 而它自己也无调用方 ——
-   命理盘实际走 qimen_mingli.js 的 baziMainRows。勿误以为在用、勿误删(补 UI 入口即可复活;
-   「晚子时算当天」同为无入口的备用路径, 见 baziChart 的 o.zaoWanZi)。 */
-function renderBazi(d) {
-  if (!d) return '';
-  let h = '<div class="panDiv bz-pan">';
-  /* ── 主盘 ── */
-  h += '<TABLE class="pan"><TR><TD colspan="5" style="line-height:28px">' +
-       '<font style="color:var(--c-gold)">名称：</font><font class="name">' + (d.name || '') + '</font>&emsp;' +
-       '<font style="color:var(--c-gold)">性别：</font>' + d.gender + '&emsp;' +
-       '<font style="color:var(--c-gold)">生肖：</font>' + d.zodiac + '</TD></TR>';
-  h += '<TR><TD id="dateTitle">日期</TD><TD colspan="4" id="date">' + d.dateText + '</TD></TR>';
-  h += '<TR id="jieqiTr"><TD style="color:var(--c-gold)">节气</TD>' +
-       '<TD colspan="4" id="jieqi">' + d.jieQi + '</TD></TR>';
-  /* 四柱表头 */
-  h += '<TR><TD class="sizhuTitle" style="width:16%">四柱</TD>' +
-       '<TD class="sizhuTitle">年柱</TD><TD class="sizhuTitle">月柱</TD>' +
-       '<TD class="sizhuTitle">日柱</TD><TD class="sizhuTitle">时柱</TD></TR>';
-  h += baziMainRows(d, true);
-
-  /* ── 大运 ── */
-  h += '<TABLE class="pan" id="dayun"><TR><TD class="title" rowspan=2>大<br>运</TD>';
-  d.dayun.forEach(function (y2, i) {
-    h += '<TD class="year"' + (i === d.curYun ? '' : '') +
-         ' id="bz_dayun_year' + i + '">' + y2.year + '</TD>';
-  });
-  h += '</TR><TR>';
-  d.dayun.forEach(function (y2, i) {
-    let st = (i === d.curYun) ? 'font-weight:bold;color:var(--c-po)' : '';
-    h += '<TD class="gz"' + (st ? ' style="' + st + '"' : '') + ' id="bz_dayun' + i + '">' +
-         '<font style="color:' + GAN_COLOR[GAN.indexOf(y2.gan)] + '">' + y2.gan + '</font><br>' +
-         '<font style="color:' + ZHI_COLOR[ZHI.indexOf(y2.zhi)] + '">' + y2.zhi + '</font><br>' +
-         '<font>' + (y2.siShen || '') + '</font></TD>';
-  });
-  h += '</TR></TABLE>';
-
-  /* ── 流年(当前大运的十年) ── */
-  h += '<TABLE class="pan" id="year1"><TR><TD class="title" rowspan=2>流<br>年</TD>';
-  d.curFortune.forEach(function (f, i) {
-    h += '<TD class="liunian1" id="bz_liunian1_' + i + '">' + f.year + '<br>' + f.age + '岁</TD>';
-  });
-  h += '</TR><TR>';
-  d.curFortune.forEach(function (f, i) {
-    let nowY = new Date().getFullYear();
-    let st = (f.year === nowY) ? " style='color:var(--c-po);font-weight:bold'" : '';
-    h += '<TD class="liunian2" id="bz_liunian2_' + i + '"><span' + st + '>' +
-         '<font style="color:' + wxColorOf(f.gan) + '">' + f.gan + '</font><br>' +
-         '<font style="color:' + wxColorOf(f.zhi) + '">' + f.zhi + '</font></span><br>' +
-         '<font>' + (f.siShen || '') + '</font></TD>';
-  });
-  h += '</TR></TABLE>';
-
-  /* ── 流年总表(各步大运对应的十年干支) ── */
-  h += '<TABLE class="pan" id="year2"><TR><TD class="title" rowspan=2>流<br>年</TD>';
-  d.dayun.forEach(function (y2, i) {
-    h += '<TD class="gz"' + (i === d.curYun ? '' : '') +
-         ' id="bz_dayun_liunian' + i + '">' +
-         (y2.liunian || []).map(function (g) { return g + '<br>'; }).join('') + '</TD>';
-  });
-  h += '</TR></TABLE>';
-  h += '</div>';
-  return h;
-}
-
-/* ══════════════ 入口: 命理模块「八字排盘」按钮 ══════════════ */
-/* ⚠ 备用；当前无入口(全项目无调用): HTML 与各 JS 均不调用它, 只有文件尾 window.showBaziPan
-   导出 —— 八字显示实际走 qimen_mingli.js 的 mingliChart。勿误以为在用、勿误删(补 UI 入口
-   即可复活; 「晚子时算当天」同为无入口的备用路径, 见 baziChart 的 o.zaoWanZi)。 */
-function showBaziPan() {
-  try {
-    let box = document.getElementById('yixinghuandouDIV');
-    if (!box) return;
-    if (box.getAttribute('data-mode') === 'bazi') {   // 再点一次收起
-      box.innerHTML = ''; box.style.display = 'none'; box.removeAttribute('data-mode');
-      return;
-    }
-    const _st = getSessionTime();
-    let y = _st.Y, mo = _st.M, dd = _st.D, hh = _st.hr, mi = _st.mn;
-    if (y === undefined) { let now = new Date(); y = now.getFullYear(); mo = now.getMonth() + 1; dd = now.getDate(); hh = now.getHours(); mi = now.getMinutes(); }
-    let nm = '', gd = '男';
-    let el = document.getElementById('mlName'); if (el && el.value) nm = el.value;
-    let eg = document.getElementById('mlGender'); if (eg && eg.value) gd = eg.value;
-    let data = _baziChart({ year: y, month: mo, day: dd, hour: hh, minute: mi, name: nm, gender: gd, nowYear: new Date().getFullYear() });
-    box.innerHTML = renderBazi(data);
-    box.style.display = 'block';
-    box.setAttribute('data-mode', 'bazi');
-  } catch (e) {
-    logErr('showBaziPan', e && e.message);
-    let b2 = document.getElementById('yixinghuandouDIV');
-    if (b2) { b2.style.display = 'block'; b2.innerHTML = '<div style="color:var(--c-po);padding:8px">八字错误:' + (e && e.message) + '</div>'; }
-  }
-}
-
-export { baziMainRows, baziJiaoYunBlock, renderBazi, showBaziPan };
+export { baziMainRows, baziJiaoYunBlock };

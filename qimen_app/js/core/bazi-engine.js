@@ -251,7 +251,7 @@ const WX_KE = { '木': '土', '土': '水', '水': '火', '火': '金', '金': '
         let tt = t.SolarTime.fromYmdHms(year, jyTime.getMonth(), jyTime.getDay(), 12, 0, 0);
         return tt.getLunarHour().getEightChar().getYear().getName() ===
                t.SixtyCycleYear.fromYear(year).getSixtyCycle().getName() ? year : year - 1;
-      } catch (e) {
+      } catch {
         return year;
       }
     }

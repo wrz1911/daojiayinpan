@@ -58,11 +58,11 @@ export function withViewTransition(updateFn) {
   }
   const vt = document.startViewTransition(() => { updateFn(); });
   _activeVT = vt;
+  let timer = setTimeout(() => { if (_activeVT === vt) _activeVT = null; }, 600);
   if (vt && vt.finished && typeof vt.finished.finally === 'function') {
-    vt.finished.finally(() => { if (_activeVT === vt) _activeVT = null; }).catch(() => {});
+    vt.finished.finally(() => { if (timer !== null) { clearTimeout(timer); timer = null; } if (_activeVT === vt) _activeVT = null; }).catch(() => {});
   }
   // 超时自清理兜底: 即便 finished Promise 在内核异常下挂起, 600ms 后也复位状态标志, 不永久抑制后续入场动画
-  const timer = setTimeout(() => { if (_activeVT === vt) _activeVT = null; }, 600);
   if (timer && typeof timer.unref === 'function') timer.unref();
   return vt;
 }
@@ -159,7 +159,7 @@ export function playDialogExit(el, removeFn, duration = 150, originRect = null) 
         info
           ? [{ transform: 'translate(0px, 0px) scale(1)', opacity: 1 }, { transform: `translate(${info.dx}px, ${info.dy}px) scale(${info.s})`, opacity: 0 }]
           : [{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(6px) scale(0.97)', opacity: 0 }],
-        { duration: dur, easing: info ? 'cubic-bezier(0.4, 0, 1, 1)' : 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
+        { duration: dur, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
       );
     }
     if (a1 && a1.finished && typeof a1.finished.then === 'function') {

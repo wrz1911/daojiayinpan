@@ -41,6 +41,9 @@ function ensureEl() {
 export function showToast(message, duration = 1900) {
   if (typeof document === 'undefined' || !document.body) return;
   const el = ensureEl();
+  if (typeof el.getAnimations === 'function') {
+    for (const a of el.getAnimations()) { try { a.cancel(); } catch { /* 忽略取消异常 */ } }
+  }
   if (_hideTimer) { clearTimeout(_hideTimer); _hideTimer = null; }
   const mySeq = ++_seq;
 

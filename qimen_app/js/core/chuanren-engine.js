@@ -129,7 +129,7 @@ export function chuanRenChart(opts) {
   let _kongWang=Z[(xsIdxH+10)%12]+Z[(xsIdxH+11)%12];
   let _maXing=Z[[2,11,8,5][hI%4]];
   let jieqiStr='';
-  try{let t2=solarDay.getTerm(),nt=t2.next(1);jieqiStr=t2.getName()+'~'+nt.getName();}catch(e){jieqiStr='节气';}
+  try{let t2=solarDay.getTerm(),nt=t2.next(1);jieqiStr=t2.getName()+'~'+nt.getName();}catch {jieqiStr='节气';}
   let juNum=0,juLabel='',zfVal='',zsVal='',_xunShou='';
   /* 引擎结果只算一次: 局数与九宫都要用, 分两处各调一次 qimenChart 会白白翻倍
      (实测穿壬渲染 13.6ms, 是时盘的近 3 倍, 重复计算是主因之一)。 */
@@ -140,7 +140,7 @@ export function chuanRenChart(opts) {
        比时家多一项时柱 —— v+lD+(hCyl%12+1)+(cMin%12+1)+(yI%12+1); 这里原先自算成
        (yI%12+1)+lM2+day+(hI%12+1)(刻家分支下 hI 已被换成刻柱), 于是盘头显示的局数
        与九宫实际排布对不上, 只在个别时柱下偶然相等。改为直接取引擎结果。 */
-    try{ qrShared=qimenChart({year:opts.year,month:opts.month,day:opts.day,hour:opts.hour,minute:opts.minute,panType:opts.shiKe==='刻家'?2:1,customJu:customJu||undefined}); }catch(e3){}
+    try{ qrShared=qimenChart({year:opts.year,month:opts.month,day:opts.day,hour:opts.hour,minute:opts.minute,panType:opts.shiKe==='刻家'?2:1,customJu:customJu||undefined}); }catch {}
     if(qrShared&&qrShared.juNum){ juNum=qrShared.juNum; isY2=(qrShared.yinYang==='阴'); }
     else { juNum=((yI%12+1)+lM2+ld.getDay()+(hI%12+1))%9;if(juNum===0)juNum=9; }
     juLabel=(isY2?'阴遁':'阳遁')+juNum+'局';
@@ -159,10 +159,10 @@ export function chuanRenChart(opts) {
     let XN2=' 蓬任冲辅英芮柱心',MN2=' 休生伤杜景死惊开',FZ2=[0,1,6,3,4,6,8,7,2,5];
     if(dgGong===5){zfVal='天禽星';zsVal='死门';} // 宫5: 值符取本位星「禽」, 值使寄坤2取「死」
     else{let zfI=dgGong===0?1:FZ2[dgGong];zfVal='天'+XN2[zfI]+'星';zsVal=MN2[zfI]+'门';}
-  }catch(e){juLabel=''}
+  }catch {juLabel=''}
 
   let nongliStr='';
-  try{nongliStr=ld.getLunarMonth().getLunarYear().getYear()+'年'+ld.getLunarMonth().getName()+ld.getName();}catch(e){ nongliStr=''; }
+  try{nongliStr=ld.getLunarMonth().getLunarYear().getYear()+'年'+ld.getLunarMonth().getName()+ld.getName();}catch { nongliStr=''; }
 
 
 

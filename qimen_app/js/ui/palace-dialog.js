@@ -65,21 +65,21 @@ export function createPalaceDialog(deps) {
         '特征','个性','事业求财','景物','五行','经商求财','婚姻恋爱','文昌学业',
         '符令','主要涵义','天盘干','地盘干','天时','数','性格','天文','感觉','物体','地点',
         '八神','九星','八门','三奇六仪','格局','概要','解释','现代生活','经商求财含义','婚姻恋爱含义','文昌学业含义'];
-      let labelEnd = -1, labelSuffix = '';
+      let labelEnd = -1;
       for(let k = 0; k < labelKw.length; k++) {
         let kw = labelKw[k];
         let idx = line.indexOf(kw);
         if (idx === 0 || (idx > 0 && line[idx-1] === ' ')) {
           let after = line.slice(idx+kw.length);
-          if (after[0] === '：' || after[0] === ':') { labelEnd = idx+kw.length+1; labelSuffix = '：'; break; }
-          if (after.slice(0,2) === '代表') { labelEnd = idx+kw.length+2; labelSuffix = '代表'; break; }
-          if (after[0] === '为' && kw.length >= 2) { labelEnd = idx+kw.length+1; labelSuffix = '为'; break; }
+          if (after[0] === '：' || after[0] === ':') { labelEnd = idx+kw.length+1; break; }
+          if (after.slice(0,2) === '代表') { labelEnd = idx+kw.length+2; break; }
+          if (after[0] === '为' && kw.length >= 2) { labelEnd = idx+kw.length+1; break; }
         }
       }
       // Fallback: short colon-only detection (e.g., "五行：金")
       if (labelEnd < 0) {
         let ci = line.search(/[：:]/);
-        if (ci > 0 && ci <= 8 && line.slice(0,ci).indexOf('<') < 0) { labelEnd = ci+1; labelSuffix = '：'; }
+        if (ci > 0 && ci <= 8 && line.slice(0,ci).indexOf('<') < 0) { labelEnd = ci+1; }
       }
       if (labelEnd > 0) {
         let label = line.slice(0, labelEnd);
@@ -132,7 +132,7 @@ export function createPalaceDialog(deps) {
     } else {
       s += '<p>'+gi.desc+'</p><p style="color:var(--c-text-4);font-size:12px">完整详解加载中…</p>';
       ensureGongDetail(function() {
-        var el = document.getElementById(tabId + '_gong');
+        const el = document.getElementById(tabId + '_gong');
         if (el && getData('GONG_FULL')) el.innerHTML = contentGong();
       });
     }

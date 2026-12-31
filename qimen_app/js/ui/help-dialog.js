@@ -62,7 +62,6 @@ export function showHelpDialog(dlgId, DATA) {
     const holder = document.createElement('div');
     holder.innerHTML = h;
     const root = holder.firstChild;
-    root._data = DATA;
     document.body.appendChild(root);
     let popLayer = null;
     const closeRoot = () => {

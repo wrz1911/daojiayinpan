@@ -42,7 +42,7 @@ export function buildDiBaShenMap(palaces, isYin) {
     if (!startG) return null;
     // 4) 起符, 阳顺阴逆
     return _layBaShen(startG, isYin);
-  } catch (e) { return null; }
+  } catch { return null; }
 }
 
 /* 人八神: 起宫换成【值使门落宫】, 其余与地八神完全一致 */
@@ -57,7 +57,7 @@ export function buildRenBaShenMap(palaces, isYin, zhiShiMen) {
     }
     if (!startG) return null;
     return _layBaShen(startG, isYin);
-  } catch (e) { return null; }
+  } catch { return null; }
 }
 
 export function buildXuanNvMap(hourZhi, isYin) {
@@ -73,7 +73,7 @@ export function buildXuanNvMap(hourZhi, isYin) {
     const map = {};
     for (let i = 0; i < 12; i++) map[Z12[((start + step * i) % 12 + 12) % 12]] = ZI12[i];
     return map;
-  } catch (e) { return null; }
+  } catch { return null; }
 }
 
 /* 四维宫那四个字(雷火风豹): 以【天冲星】起 —— 从天冲所在宫的地支出发,
@@ -105,6 +105,6 @@ export function buildXuanNv4Map(palaces, isYin) {
       if (WEI.indexOf(g) >= 0 && map[g] === undefined) { map[g] = SI4[n++]; }
     }
     return map;
-  } catch (e) { return null; }
+  } catch { return null; }
 }
 

@@ -7,6 +7,7 @@ import { QM } from './core/constants.js';
 import { tyme as _tyme } from './core/calendar.js';
 import { createPalaceDialog } from './ui/palace-dialog.js';
 import { createGongInteraction } from './ui/xianhou-mark.js';
+import { escHtml } from './ui/format-util.js';
 import { logErr as _logErr } from './ui/error-log.js';
 import { createStoragePanel } from './ui/storage-panel.js';
 import { createJinKouPanel } from './ui/jinkou-panel.js';
@@ -58,14 +59,13 @@ function adjDays() {
 let Y=now.getFullYear(), M=now.getMonth()+1, D=now.getDate(), hr=now.getHours(), mn=now.getMinutes();
 selY.value = Y; selM.value = M; selD.value = D; selH.value = hr; selI.value = mn;
 
-// 排盘类型: 1=时盘 2=刻盘 3=心盘 4=山向 5=穿壬
+// 排盘类型: 1=时盘 2=刻盘 3=心盘 4=山向 5=穿壬 6=命理
 let panType = 1;
 let _saveMode = 'shi';
 
 // 共享常量 QM 直接从 ./core/constants.js 导入(不再经 window 桥接)
 const ZHI2G = QM.ZHI2G_OBJ;   // 地支→宫位(对象版)
 const MA_POS = QM.MP;         // 马星位置
-const KONG_ID = QM.KONG_ID;   // 空亡序号
 
 setPanType(1);
 // 绑定模式切换和日期选择器: 用程序化事件确保Tauri兼容
@@ -84,11 +84,10 @@ if (sxDeg) { sxDeg.onchange = function() { let v=parseInt(this.value); if(isNaN(
 if (sxDeg) sxDeg.onkeydown = shanXiangDegKey; // 替代原 HTML 内联 onkeydown(this 绑定为输入框自身)
 // 自选局绑定
 (function(){ let zxj=document.getElementById('selZxj'); if(zxj) zxj.onchange = onZxjChange; })();
-// 自动排盘: 用setTimeout包裹rAF避免Tauri webview在IIFE完成前触发rAF导致TDZ
-let _iifeReady = false;
-requestAnimationFrame(() =>{ requestAnimationFrame(() =>{ if(_iifeReady) doPan(); else setTimeout(()=>doPan(),50); }); });
+// 首屏自动排盘: 双 rAF 等待首帧布局后执行(模块同步求值完毕后才触发回调)
+requestAnimationFrame(() => { requestAnimationFrame(() => { doPan(); }); });
 
-// 山向查表/阴阳遁/黄泉计算已统一收口至 core/shanxiang-engine.js(由过渡桥挂载 window.getJu 等)
+// 山向查表/阴阳遁/黄泉计算已收口至 core/shanxiang-engine.js(顶层 import 调用)
 // 山向年份下拉初始化
 (function initSXYear(){
   let sy=document.getElementById('selShanXiangYear');
@@ -114,12 +113,7 @@ function setPanType(t) {
   if(crIn)crIn.style.display=(t===5)?'block':'none';
   let mlIn=document.getElementById('mlInputs');
   if(mlIn)mlIn.style.display=(t===6)?'block':'none';
-  // 自选局显隐 —— 2026-09-22 修 bug:
-  // 原来整块包在 if(zxjRow) 里, 但 #zxjRow 容器已删(getElementById 得 null) → 整块永不执行,
-  // 显隐彻底失效。表现为: 进过穿壬/命理(doChuanRen/doMingli 会把 #zxjSpan 设为 none)后,
-  // 再切回时/刻, 自选局选择器不恢复显示 —— 即用户报的"自选局平白无故丢失"。
-  // 隐藏范围: 心盘(3)/山向(4)/穿壬(5)/命理(6) —— **心盘是用户自定义的局, 本就不该有自选局**
-  // (用户 2026-09-22 明确); 只有 时盘(1)/刻盘(2) 显示自选局。
+  // 自选局仅时盘(1)/刻盘(2)显示; 心盘(自定义局)与山向/穿壬/命理隐藏(直接判 #zxjSpan, 不走已删容器)
   let zs=document.getElementById('zxjSpan');
   if(zs) zs.style.display=(t===3||t===4||t===5||t===6)?'none':'flex';
   let tr=document.getElementById('timeRow');
@@ -144,12 +138,7 @@ selZxj.appendChild(new Option('自动', 0));
 for(let zi = 1; zi <= 18; zi++) {
   selZxj.appendChild(new Option(ZXJ_NAMES[zi-1], zi));
 }
-function onZxjChange() {
-  let v = parseInt(selZxj.value);
-  let lbl = document.getElementById('zxjLabel');
-  if (lbl) { lbl.innerHTML = (v === 0) ? '' : '已选: '+ZXJ_NAMES[v-1]; }
-  doPan();
-}
+function onZxjChange() { doPan(); }
 
 // ============ SHEN/XING/MEN映射表: 简写↔全名互转 ============
 // HTML解析时使用: 简写(符/蓬/休) → 全名(值符/天蓬/休门)
@@ -162,9 +151,6 @@ const XING_ABBR = QM.XING_ABBR; // 与 QM.XING_ABBR 相等(注意局部 XING 为
 const MEN_ABBR = QM.MEN_ABBR;
 initGridViewMaps({ SHEN_ABBR, XING_ABBR, MEN_ABBR });
 // 四害/五行/颜色着色函数已统一收口至 ./ui/grid-view.js(siHaiSpan/colorSpan/wxSpan)
-// 十天干与十二地支列表, 用于干支转换与查找
-let GAN_LIST = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
-let ZHI_LIST = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
 
 // ============ 主排盘: doPan统一入口, 分发到各模式 ============
 // === 山向模式: 24山向度→局数→全盘渲染 ===
@@ -199,26 +185,25 @@ function renderShanXiangPan2(it, sxYear){
     '</TR></TABLE>' +
     '<div id="yixinghuandouDIV"></div>';
   document.getElementById('panWrap').innerHTML = html;
-  document.querySelectorAll('[id^="gong"]').forEach(x => { x.onclick = null; x.style.cursor = 'default'; });
   let xjBtn = document.getElementById('btnXiangJu');
-  if (xjBtn) { xjBtn.onclick = () => { try { toggleXiangJu(); } catch (e) { tip.style.display = 'block'; tip.innerHTML = '<span style=color:red>选局错误:' + e.message + '</span>'; } }; }
-  let xjDeg = document.getElementById('xjuDeg'); if (xjDeg) xjDeg.blur();
+  if (xjBtn) { xjBtn.onclick = () => { try { toggleXiangJu(); } catch (e) { tip.style.display = 'block'; tip.innerHTML = '<span style=color:red>选局错误:' + escHtml(e && e.message) + '</span>'; } }; }
   document.getElementById('result').style.display = 'block';
   setPanState({ palaces });
   _renderBottomBar();
-  _bindActionButtons(); setTimeout(_bindActionButtons, 50); scheduleYinGanAlign(); // 同步首绑消除空窗, 定时器幂等复查
-  } catch (e) { tip.style.display = 'block'; tip.innerHTML = '<span style=color:red>山向错误:' + e.message + '</span>'; }
+  _bindActionButtons();
+  scheduleYinGanAlign();
+  } catch (e) { tip.style.display = 'block'; tip.innerHTML = '<span style=color:red>山向错误:' + escHtml(e && e.message) + '</span>'; }
 }
 
-function doNewPan(zxjus) { let o={year:Y,month:M,day:D,hour:hr,minute:mn,panType:panType}; if(zxjus){let i=parseInt(selZxj.value)||0;if(i>0){let t=i-1;o.customJu=t<9?{yinYang:"阴",number:9-t}:{yinYang:"阳",number:t-8};}} return _qimenChart(o); }
+function doNewPan() { return _qimenChart({ year: Y, month: M, day: D, hour: hr, minute: mn, panType }); }
 function doPan() {
   // 非时盘/心盘不保留金口诀面板(原地移除并继续正常排盘, 不再 location.reload 中断)
   if (panType !== 1 && panType !== 3) _closeJinKouPanel();
 
   // 从DOM下拉框读取用户选择的年月日时分
   Y = parseInt(selY.value) || now.getFullYear();
-  M = parseInt(selM.value) || 6;
-  D = parseInt(selD.value) || 27;
+  M = parseInt(selM.value) || now.getMonth() + 1;
+  D = parseInt(selD.value) || now.getDate();
   hr = parseInt(selH.value) || 0;
   mn = parseInt(selI.value) || 0;
   /* 命理盘的八字区块(qimen_mingli.js / qimen_bazi.js)读的是 window.Y 等, 而这里
@@ -250,7 +235,7 @@ function doPan() {
 	          if (hasXpBgPalaces()) { clearXinpan(); return; }
           let bgResult = null;
 	          try {
-	            bgResult = doNewPan(false);
+	            bgResult = doNewPan();
 	            applyXpBgResult(bgResult);
 	          } catch(e){ _logErr('xinpanBg', e && e.message); }
           if (bgResult) _outerRing.setQrData(bgResult); // 缓存结构化数据供tianmenDihu复用
@@ -291,7 +276,7 @@ function doPan() {
     document.getElementById('result').style.display = 'block';
     _renderBottomBar();
   } catch(e) {
-    tip.style.display='block'; tip.innerHTML = '<span style="color:red">错误: ' + e.message + '</span>';
+    tip.style.display='block'; tip.innerHTML = '<span style="color:red">错误: ' + escHtml(e && e.message) + '</span>';
   }
 }
 
@@ -347,44 +332,24 @@ function renderPan(engineData) {
     };
   });
 
-  // 马星外圈位置标记
-  let ZHI_LIST = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
-  let ZHI2GONG = [1, 8, 8, 3, 4, 4, 9, 2, 2, 7, 6, 6];
-  let maIdx2 = ZHI_LIST.indexOf(maXing);
-  let maGongNum = maIdx2 >= 0 ? ZHI2GONG[maIdx2] : 0;
+  // 马星外圈位置标记(地支→宫位复用 ZHI2G 单一常量表)
+  let maGongNum = ZHI2G[maXing] || 0;
   let maPosId = MA_POS[maGongNum] || '';
-  setPanState({ maPosId });
 
-  // 空亡宫位标记
-  let kongGongs2 = {};
-  if (kongWang && kongWang.length >= 2) {
-    kongGongs2[ZHI2G[kongWang[0]]] = true;
-    kongGongs2[ZHI2G[kongWang[1]]] = true;
-  }
-  setPanState({ kongGongs: kongGongs2 });
-
-  // 四害与门迫标记统一由 recalcColors 计算(门克宫表)
-  _recalcPalaceMarks(palaces);
-  setPanState({ palaces });
-  setPanState({ yueJiang });
-  setPanState({ shiZhi: shiGz.length >= 2 ? shiGz[1] : '' });
-  setPanState({ isYin });   // 玄女十六字诀排布要用(阳顺阴逆)
-
-  // 阴干颜色计算(逐字处理寄干): 委托顶层 _siHaiSpan
-
-  // 空亡: 旬首→空亡地支→对应宫位标记◎标记ID映射: 固定编号体系
-
-  // 空亡: 旬首→空亡地支→对应宫位标记◎宫位: 地支→宫位映射
+  // 空亡宫位标记(计算一次同时供共享状态与网格渲染)
   let kongGongs = {};
-  if (kongWang.length >= 2) {
+  if (kongWang && kongWang.length >= 2) {
     kongGongs[ZHI2G[kongWang[0]]] = true;
     kongGongs[ZHI2G[kongWang[1]]] = true;
   }
 
-  // 如果只有天盘干有标记,同时标记地盘干(两者同干同标记)
-  // 合并 isTianXing 和 isDiMu 到最终的标记
+  // 四害与门迫标记统一由 core/palace-rules.js 计算, 盘面共享状态一次写入
+  _recalcPalaceMarks(palaces);
+  setPanState({
+    maPosId, kongGongs, palaces, yueJiang,
+    shiZhi: shiGz.length >= 2 ? shiGz[1] : '', isYin
+  });
 
-  // 构造日期(显示格式: YYYY-MM-DD HH:MM:SS)
   let agColor = g => {
     let ag = palaces['gong'+g] ? palaces['gong'+g].anGan : '';
     return ag ? anGanColor(ag, g) : '';
@@ -460,12 +425,7 @@ function renderPan(engineData) {
     if (_jkPanel) _jkPanel.updateBaShen(palaces, isYin, zhiShiShort);
   }
 
-  // 清空waipan(新排盘后天门地户需重新点击)
-  for(let wp = 1; wp <= 12; wp++) {
-    let el = document.getElementById('waipan'+wp);
-    if (el) { el.innerHTML = ''; el.style.fontSize = ''; el.style.lineHeight = ''; }
-  }
-  _bindActionButtons(); setTimeout(_bindActionButtons, 10); // 同步首绑消除空窗
+  _bindActionButtons(); // 新渲染的按钮节点同步绑定 onclick
   scheduleYinGanAlign();
   playGridEntrance(() => { try { scheduleYinGanAlign(); } catch { /* 忽略 */ } });
   try {
@@ -480,20 +440,9 @@ function renderPan(engineData) {
   } catch { /* 动效点缀失败不影响盘面 */ }
 }
 
-/* ══════════════════ 地八神 (时盘) ══════════════════
-   天八神是盘面自带的那一圈; 地八神不显示在盘上, 需另排:
-
-     起宫: 值符落宫的【天盘干】→ 该干在【地盘】上的落宫, 从该宫起"符"
-     排布: 沿绕宫环 ZHUAN=[坎1,艮8,震3,巽4,离9,坤2,兑7,乾6] 阳遁顺行、阴遁逆序,
-           顺序固定为 符 蛇 阴 六 白 玄 地 天
-
-   这里刻意复用引擎排天八神用的同一个环与同一组顺序表(QM.ZHUAN / QM.SHEN_A / QM.SHEN_Y),
-   免得两处口径走岔。中宫没有环位, 起宫落在中宫时寄坤二。
-   两个特例按文档口径处理: 天盘干取首字(第二字是中宫寄干, 不作依据)。 */
+// 金口诀与地/人八神控制器(纯计算在 core/jinkou-engine.js 与 core/aux-deities.js, 面板在 ui/jinkou-panel.js)
 let _jkPanel = null;   // 金口诀与八神控制器(下方初始化)
 
-/* 给定起宫, 沿环把八个神铺到八宫 —— 地八神与人八神只有"起宫"不同, 排布共用这里。
-   中宫没有环位, 起宫落在中宫时寄坤二。 */
 
 /* 开关型按钮的"已开启"态与各开关的实际状态保持同步(描边由 CSS .btn.on 给)。
    移星换斗看面板显隐, 其余三个看各自的标志位。 */
@@ -501,21 +450,6 @@ function _syncToggleBtns() { return _outerRing.syncToggleBtns(); }
 function shen12(t) { return _outerRing.shen12(t); }
 function showState() { return _outerRing.showState(); }
 
-/* ══════════════ 金口诀 · 文字资料 ══════════════
-   长按"金口诀"按钮弹出。据讲义(特训班/提高班)整理,
-   起例部分按讲义原文与课例逐条核对过。 */
-/* ══════ 金口诀 · 内置教材 ══════
-   由 13 章正文 + 课例班特别篇合成; 条数上万, 采用按章懒渲染(lazy)。
-   凡讲义未给起例者, 文中如实注明, 不代拟规则。 */
-
-/* ══════ 金口诀 · 神煞（起例表按讲义原文，并逐条以课例校验） ══════
-   按来源分五类：月令 / 季节 / 年支 / 日支 / 旬。
-   再按四位落位：人元位只取天干神煞(shen10)，地分位只取地支神煞(shen12)，
-   贵神/将神位干支皆取 —— 即界面上的 人煞 / 贵煞 / 将煞 / 地煞。
-   入参: yue=月支索引, gzDay=日干支序(0-59), gan/zhi=四柱干支索引数组(1=年..4=时),
-         kg/kz=四位(1人元 2贵神 3将神 4地分)的干/支索引 */
-
-/* ══════ 金口诀 · 面板（仿主盘：宫格连体；点周围十二宫更新中宫） ══════ */
 _jkPanel = createJinKouPanel({
   getTime: () => ({ year: Y, month: M, day: D, hour: hr, minute: mn }),
   syncToggleBtns: () => _syncToggleBtns(),
@@ -535,18 +469,7 @@ function toggleJinKouJue(noScroll) { return _jkPanel.toggle(noScroll); }
 function toggleDiBaShen() { return _jkPanel.toggleDiBaShen(); }
 function toggleRenBaShen() { return _jkPanel.toggleRenBaShen(); }
 function _closeJinKouPanel() { _jkPanel.closePanel(); }
-// 以下三个 window 薄桥仅保留给验收脚本 scripts/core-baseline.js 的开关基准调用
-
-// ============ 底部按钮功能 ============
-
-// === 移星换斗 ===
-
-// 从 paipan raw 输出提取宫位数据(八神/天干/地盘干/九星/八门/暗干)
-
-// === 心盘渲染 ===
-
-// ============ 共享九宫格渲染 ============
-/* CSS 的 aspect-ratio 已保证宫位正方; 仅在旧环境才需 JS 量宽回写 */
+// 外圈开关薄包装与心盘初始化(内部走 _outerRing / xinpan-panel, 不挂 window 业务函数)
 
 initXinpanPanel({
   getTime: () => ({ Y, M, D }),
@@ -559,24 +482,7 @@ initXinpanPanel({
 function showYixing() { return _outerRing.showYixing(); }
 function tianmenDihu() { return _outerRing.tianmenDihu(); }
 
-/* ══════════════ 玄女十六字诀 · 文字资料 ══════════════
-   长按"玄女16诀"按钮弹出。据《玄女十六字诀》两天讲课记录整理, 尽量不丢细节:
-   排法、十六字逐条的断法与布局、布局通用法、两个凶格、符咒化解、喝水疗法。
-   材料中的应验案例属讲课人个人经验叙述, 此处只作转述。 */
-/* ══════ 玄女十六字诀 · 内置资料 ══════
-   据第一天、第二天讲课记录重写: 问答改为叙述, 图片文字已并入正文。
-   十六字: 十二字沿地支排, 四字(雷火风豹)排四维宫。 */
-
-/* ══════════════ 玄女十六字诀(盘外盘) ══════════════
-   用"排法二": 以【时支的六合】起"进"字, 沿十二地支阳顺阴逆铺开十二字:
-     进 曲 狱 丰 空 泣 欹 劫 散 破 灵 吾
-   例(讲义图例): 时支酉 → 六合辰 → 阴遁逆排 → 辰=进, 卯=曲 … 巳=吾。
-
-   与天门地户共用外圈那 12 个位置(waipan1~12), 所以两者必须互斥;
-   切换时互相清场, 见各自的入口。 */
-
-/* 必须显式挂到 window: 长按绑定走的可能是内联 onclick, 它在全局作用域求值, 
-   IIFE 内的函数声明不可见(此前为消 eslint no-undef 只留了函数声明, 导致全局找不到) */
+// 玄女十六字诀外圈(说明教材在 ui/help-xn-data.js, 外圈绘制与互斥在 ui/outer-ring.js)
 
 function xuanNv16() { return _outerRing.xuanNv16(); }
 
@@ -596,31 +502,16 @@ function panChange(dir) {
   adjDays();
   // 重置自选局为自动
   selZxj.value = 0;
-  let lbl = document.getElementById('zxjLabel');
-  if (lbl) lbl.innerHTML = '';
-  // 必须在 doPan 之前取: doPan 会重建 panWrap 并把 _jkShow 重置为 false,
-  // 之后再判断就永远是 false, 联动代码不会执行(这正是"上下局不联动"的原因)
-  const jkWasOpen = !!document.getElementById('jinkoujueDIV');
-  withViewTransition(() => doPan());
-  // 上局/下局改了时间, 金口诀面板若原先开着就重新排一次(noScroll 避免跳回顶部)
-  if (jkWasOpen) setTimeout(() => { try { toggleJinKouJue(true); } catch (e) { _logErr('panChange.jk', e && e.message); } }, 30);
+  // 以控制器真实开关态 isOpen() 为准(手动关闭后节点仍留在 DOM 但 display:none);
+  // 在过渡回调内紧随 doPan 同步重开(重排当前新时间金口诀), 避免 30ms setTimeout 与异步 VT 回调竞态
+  const jkWasOpen = !!(_jkPanel && _jkPanel.isOpen());
+  withViewTransition(() => {
+    doPan();
+    if (jkWasOpen) { try { toggleJinKouJue(true); } catch (e) { _logErr('panChange.jk', e && e.message); } }
+  });
 }
 
-// ============ 辅助功能 ============
-function editTitle() {
-  let el = document.getElementById('title');
-  if (el.getAttribute('contenteditable') === 'true') {
-    el.setAttribute('contenteditable', 'false');
-    el.style.border = '';
-    el.style.padding = '';
-  } else {
-    el.setAttribute('contenteditable', 'true');
-    el.style.border = '1px dashed var(--c-text-6)';
-    el.style.padding = '2px 6px';
-    el.focus();
-  }
-}
-
+// ============ 存档与时间恢复 ============
 const _storagePanel = createStoragePanel({
   getTime: () => ({ Y, M, D, hr, mn }),
   getPanType: () => panType,
@@ -631,6 +522,7 @@ const _storagePanel = createStoragePanel({
     if (p.day) { D=p.day; selD.value=p.day; }
     if (p.hour!=null) { hr=p.hour; selH.value=p.hour; }
     if (p.minute!=null) { mn=p.minute; selI.value=p.minute; }
+    setSessionTime(Y, M, D, hr, mn);
   },
   getSaveMode: () => _saveMode,
   setSaveMode: (m) => { _saveMode = m; },
@@ -649,9 +541,7 @@ const _storagePanel = createStoragePanel({
 });
 
 // 命理盘(panType 6)的 #btn1/#btn3/#btn2 处理函数 —— 见 _bindActionButtons 的分派
-/* ⚠️ 必须走 window.mingliBtn: 它负责 ringKind 记账(移星换斗/天门地户的互斥态)、
-   切换时收起八字盘、以及 clearWaipan 前置。此前这里被时盘的 showYixing/showState/
-   tianmenDihu 顶掉, 于是 qimen_mingli.js 的 mingliBtn 永不执行、ringKind 恒为 'none'。 */
+/* 命理按钮需调用模块函数 mingliBtn 负责 ringKind 记账与互斥态切换(不可用时盘按钮处理器替代)。 */
 function _mingliYixingBtn() {
   showYixing();
   mingliBtn(1, getMingliData());
@@ -664,17 +554,15 @@ function _mingliTianmenBtn() {
   mingliBtn(3, getMingliData());
 }
 
-// 修复动态innerHTML中的onclick: 用事件委托绑定
+// 功能按钮统一程序化 onclick 绑定(零内联 on* 属性): 按按钮所在表格归属分派命理/时盘处理器
 function _bindActionButtons() {
   // 底部操作按钮 —— 按盘型分派: 命理盘走 mingliBtn 路径, 其余盘型走各自的全局函数。
-  /* ⚠️ 这里是**唯一**一处程序化绑定点(覆盖 qimen_boot.js 的 rebind 所接管的版本):
-     命理盘按钮的内联属性写的是 showYixing();mingliBtn(1,getMingliData()),
-     rebind 解析后挂上的也是这条路 —— 若此处再按时盘的 showYixing 覆盖,
-     命理盘的按钮逻辑(ringKind 记账等)就整块变死代码。 */
+  /* ⚠️ 命理 .ml-btns 表里的 #btn1/#btn2/#btn3 必须走 _mingli*Btn(带 mingliBtn 记账),
+     其余盘型同名按钮走时盘逻辑 —— 归属按按钮自身所在 table 判定而非当前 panType。 */
   let btns = {
     '#btn1': showYixing, '#btn2': showState, '#btn3': tianmenDihu,
     '#btn4': ()=>shen12(1), '#btn5': ()=>shen12(2), '#btn6': ()=>shen12(3), '#btn7': ()=>shen12(4),
-    '#btnXiangJu': ()=>{try{toggleXiangJu();}catch(e){tip.style.display='block';tip.innerHTML='<span style=color:red>选局错误:'+e.message+'</span>';}},
+    '#btnXiangJu': ()=>{try{toggleXiangJu();}catch(e){tip.style.display='block';tip.innerHTML='<span style=color:red>选局错误:'+escHtml(e && e.message)+'</span>';}},
     '#preBtn': ()=>panChange(-1), '#nextBtn': ()=>panChange(1),
     '#btnDiShen': ()=>toggleDiBaShen(), '#btnRenShen': ()=>toggleRenBaShen(),
     '#btnXuanNv': ()=>xuanNv16(), '#btnJinKou': ()=>toggleJinKouJue()
@@ -687,9 +575,7 @@ function _bindActionButtons() {
         命理盘的 #btn1 会被时盘的 showYixing 抢先绑上且再也不会纠正。 */
   let isMl = !!(document.querySelector('.ml-btns #btn1') && getMingliData());
   let mlBtns = {
-    '#btn1': _mingliYixingBtn, '#btn2': _mingliStateBtn, '#btn3': _mingliTianmenBtn,
-    '#btnXiangJu': btns['#btnXiangJu'],
-    '#preBtn': btns['#preBtn'], '#nextBtn': btns['#nextBtn']
+    '#btn1': _mingliYixingBtn, '#btn2': _mingliStateBtn, '#btn3': _mingliTianmenBtn
   };
   const ownerOf = el => {
     /* 最内层的 table[id] 祖先: 命理盘渲染时挂了 .ml-btns, 是命理盘的唯一判据 */
@@ -708,10 +594,7 @@ function _bindActionButtons() {
   };
   for (let id in btns) bind(id, btns[id]);
   _outerRing.bindOuterHelpLongPress();
-  // 宫格短按已由 ui/grid-events.js 在启动时统一事件委托(覆盖主盘, 排除副盘), 此处不再逐元素绑 onclick。
-  // 标题编辑
-  let titleSpans = document.querySelectorAll('#title');
-  titleSpans.forEach(s => { if (!s._bound) { s.onclick = editTitle; s._bound = true; } });
+  // 宫格短按/长按由 ui/grid-events.js 统一事件委托, 不在此处逐格绑定
 }
 
 // === 底部固定 Bar ===
@@ -726,7 +609,7 @@ function _renderBottomBar() {
 
 // === 桌面端键盘快捷键 (2026-09-16) ===
 // 全部经 DOM 事件复用既有逻辑(盘型 radio 的 onclick、底栏按钮的 click、doPan),
-// 不直接调用 IIFE 内部函数, 避免与既有绑定脱节。
+// 统一通过 DOM 事件复用已绑定的处理器, 不与内部实现脱节。
 // 不做设备判断: 触屏设备没有物理键盘不会误触, 外接键盘时同样受益。
 initKeyShortcuts(doPan);
 
@@ -738,13 +621,8 @@ initKeyShortcuts(doPan);
 initWideCenter();
 
 // Tauri启动时从文件同步记录
-(async function _initStorage() {
-  await _storagePanel.syncFromFile();
-})();
-
-// === 宫位详解数据 ===
-
-// === 宫位详解数据 ===
+// Tauri 启动时从文件同步存档(非 Tauri 环境内部自动跳过)
+_storagePanel.syncFromFile().catch(e => _logErr('initStorage', e && e.message));
 
 // 宫位解释弹窗实例(由 ui/palace-dialog.js ESM 组件提供, 此处注入主文件数据与回调)
 const _palaceDialog = createPalaceDialog({
@@ -792,7 +670,6 @@ function doMingli(){
     let sxIn=document.getElementById("shanxiangInputs");if(sxIn)sxIn.style.display="none";
     let crIn=document.getElementById("crInputs");if(crIn)crIn.style.display="none";
     let zxj2=document.getElementById("zxjSpan");if(zxj2)zxj2.style.display="none";
-    let xp=document.getElementById("xinpanPanel");if(xp)xp.style.display="none";
     document.getElementById("result").style.display="block";
     // 输入面板(出生时间复用顶部选择器, 这里只放性别/年命)
     if(!document.getElementById("mlInputs")){
@@ -825,14 +702,14 @@ function doMingli(){
     // 首屏填充当前大运的流年(进入页面即显示当前运对应的 10 个流年)
     mingliYun(data.yunIdx||0, data);
     _renderBottomBar();
-    _bindActionButtons(); setTimeout(_bindActionButtons,50); // 同步首绑消除空窗
+    _bindActionButtons();
     // 宫位正方形 + 外圈行高同步 + 阴干对齐(照时盘/山向)
     /* 同穿壬: 宫格尺寸受字体加载影响, 在多个时机重算(fixLayout 幂等) */
     [0,120,400,900].forEach(function(t){ setTimeout(function(){ mingliFixLayout(); }, t); });
     if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){ mingliFixLayout(); }).catch(function(){});
   }catch(e){
     let pw=document.getElementById("panWrap");
-    if(pw)pw.innerHTML='<span style="color:red">命理错误:'+(e&&e.message)+'</span>';
+    if(pw)pw.innerHTML='<span style="color:red">命理错误:'+escHtml(e && e.message)+'</span>';
     _logErr('doMingli',e&&e.message);
   }
 }
@@ -841,7 +718,6 @@ function doChuanRen(){
   let tip=document.getElementById("tip");if(tip)tip.innerHTML="";
   let sxIn=document.getElementById("shanxiangInputs");if(sxIn)sxIn.style.display="none";
   let zxj2=document.getElementById("zxjSpan");if(zxj2)zxj2.style.display="none";
-  document.getElementById("xinpanPanel").style.display="none";
   document.getElementById("result").style.display="block";
   // Create persistent穿壬 inputs if not exist
   if(!document.getElementById("crInputs")){
@@ -875,7 +751,7 @@ function doChuanRen(){
     // Only update display, keep inputs persistent
     document.getElementById("panWrap").innerHTML=renderChuanRen(data,null);
     _renderBottomBar();
-    _bindActionButtons(); setTimeout(_bindActionButtons, 50); // 同步首绑消除空窗
+    _bindActionButtons();
     function layoutCrOuter(){
       let crW=document.querySelector('.cr-grid-wrap');if(!crW)return;
       let pans=crW.querySelectorAll('#pan');if(!pans.length)return;
@@ -928,9 +804,8 @@ function doChuanRen(){
         }
       });
 
-      // 移除宫位点击(穿壬不需要)
-      document.querySelectorAll('[id^=yinGan]').forEach(y => {y.onclick=null;y.style.cursor='default';});
-      document.querySelectorAll('[id^=gong]').forEach(x => {x.onclick=null;x.style.cursor='default';});
+      // 副盘宫格不响应点击(点击分发由 grid-events 按容器排除, 此处仅统一光标样式)
+      document.querySelectorAll('[id^=yinGan],[id^=gong]').forEach(x => { x.style.cursor = 'default'; });
     }
     /* 外圈布局(宫格正方化 + 卡片定位)依赖宫格实际尺寸, 而尺寸受字体影响:
        web 端中文字体首次加载较慢, 只算一次会按 fallback 字体定位从而错位,
@@ -942,29 +817,26 @@ function doChuanRen(){
     _crLayoutPrev=layoutCrOuter;
     window.addEventListener('resize',layoutCrOuter,{passive:true});
   }catch(e){
-    document.getElementById("panWrap").innerHTML="<span style=\"color:red\">穿壬错误:"+e.message+"</span>";
+    document.getElementById("panWrap").innerHTML="<span style=\"color:red\">穿壬错误:"+escHtml(e && e.message)+"</span>";
   }
 }
 
-// 暴露到全局
-
 setSessionTime(Y, M, D, hr, mn);
 
-// gong_detail_data.js(258KB)懒加载: 未加载时首次需要注入脚本, 完成后执行回调(重绘详情)
-// 定义在 IIFE 顶层, 供 showPalace 内部调用与下方空闲预取共用
-var _gongDetailLoading = false;
-var _gongDetailPending = [];
+// gong_detail_data.js(258KB 宫详解数据表)按需懒加载: 注入外部脚本, 就绪后依次执行回调
+let _gongDetailLoading = false;
+let _gongDetailPending = [];
 function ensureGongDetail(cb) {
   if (window.GONG_FULL) { if (cb) cb(); return; }
   if (cb) _gongDetailPending.push(cb);
   if (_gongDetailLoading) return;
   _gongDetailLoading = true;
-  var sc = document.createElement('script');
+  const sc = document.createElement('script');
   sc.src = 'js/gong_detail_data.js';
   sc.onload = function() {
     _gongDetailLoading = false;
-    var q = _gongDetailPending; _gongDetailPending = [];
-    for (var i = 0; i < q.length; i++) q[i]();
+    const q = _gongDetailPending; _gongDetailPending = [];
+    for (let i = 0; i < q.length; i++) q[i]();
   };
   sc.onerror = function() { _gongDetailLoading = false; };
   document.head.appendChild(sc);
@@ -989,4 +861,3 @@ installHapticFeedback();
 if (window.__debug) Object.assign(window.__debug, {
   doPan, setPanType, toggleJinKouJue, toggleDiBaShen, toggleRenBaShen, getMingliData,
 });
-_iifeReady = true;

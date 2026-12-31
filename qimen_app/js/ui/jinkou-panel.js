@@ -36,8 +36,7 @@ let _jkShow = false, _jkDifen = -1, _jkDayNight = 0, _jkJiang = 1;   // 默认�
 let _jkGuiren = 1;   // 贵人求法: 1=甲戊庚牛羊(传统) 2=甲羊戊庚牛
 let _jkNum = 0;      // 先起法用的报数(0=未输入)
 let _jkJiangZhi = -1;   // 自定义月将: -1=按换将方式自动, >=0=手工指定地支
-let _jkDfType = 1;   // 地分取法: 1=下拉 2=报数 3=随机
-let _jkRand = -1;    // 随机到的地分
+let _jkDfType = 1;   // 地分显示: 1=地支文字 2=报数数字
 function _jkDifenType() { return _jkDfType; }
 function _jkOpts() {
   return Object.assign({}, getTime(), {
@@ -227,12 +226,7 @@ function toggleJinKouJue(noScroll) {
     const wx = { 水:'wx-shui', 木:'wx-mu', 火:'wx-huo', 土:'wx-tu', 金:'wx-jin' };
     const col = n => wx[JK_WX_NAME[n]] || '';
     const wsc = { '旺':'var(--wx-huo)', '相':'var(--wx-mu)', '休':'var(--c-text-3)', '囚':'var(--c-text-3)', '死':'var(--c-text-4)' };
-      const WXO = QM.WX_OF || {};
-    const shenSpan = (name, zhiIdx) => {                // 神名五行色, 月将名回退其支
-      const k = WXO[name.charAt(0)] || WXO[QM.ZHI[zhiIdx]];
-      return k ? '<span class="wx-' + k + '">' + name + '</span>' : name;
-    };
-    const curIdx = chart.cur.difenIdx;
+      const curIdx = chart.cur.difenIdx;
 
     // 单宫: 只列 干支 / 旺衰 / 用 —— 不显神名(贵神将神名删去)。
     // 四行的干支同处一列, 旺衰同处一列, 与中宫的排法一致
@@ -285,15 +279,7 @@ function toggleJinKouJue(noScroll) {
       ' style="border:1px solid var(--c-border);padding:4px 6px;color:var(--c-gold);text-align:center;white-space:nowrap;width:46px">' + t + '</td>';
     const tdV = (t, span, align) => '<td' + (span ? ' colspan="' + span + '"' : '') + ' style="border:1px solid var(--c-border);padding:4px 6px;' +
       'text-align:' + (align || 'center') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + t + '</td>';
-    // 输入区单元格: 外框由 table 提供, 行间只留横向分隔线; 标签与控件左对齐紧贴
-    const tdLh = (t, last) => '<td style="' + (last ? '' : 'border-bottom:1px solid var(--c-border);') +
-      'padding:7px 2px 7px 8px;color:var(--c-gold);text-align:left;white-space:nowrap;width:38px">' + t + '</td>';
-    const tdVh = (t, span, last, align) => '<td' + (span ? ' colspan="' + span + '"' : '') + ' style="' +
-      (last ? '' : 'border-bottom:1px solid var(--c-border);') +
-      'padding:7px 8px 7px 2px;text-align:' + (align || 'left') + ';white-space:nowrap;overflow:hidden">' + t + '</td>';
-    const sp = wxSpan || (x => x);
-    const jiangLabel = chart.yueJiang + (_jkJiangZhi >= 0 ? '(自定义)' : (_jkJiang === 1 ? '(交节)' : '(中气)'));
-    const dfLabel = chart.cur.difenZhi + (_jkDfType === 2 ? '(报数)' : '(手动)');
+    const sp = wxSpan;
     const infoTbl = '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;margin:2px 0">' +
       '<tr>' + tdL('日期') + tdV(chart.dateFull || '', 4) + '</tr>' +
       '<tr>' + tdL('节气') + tdV(chart.termStr || '', 4) + '</tr>' +
@@ -305,12 +291,11 @@ function toggleJinKouJue(noScroll) {
       '</table>';
 
     // ── 输入区：与信息栏同一套表格样式 ──
-    const tdIn = t => '<td style="border:1px solid var(--c-border);padding:4px 6px;text-align:center;white-space:nowrap">' + t + '</td>';
     const dfSel = '<select id="jkDifen" style="' + selStyle + '">' +
       QM.ZHI.map(function(z,i){ return '<option value="' + i + '"' + (i === curIdx ? ' selected' : '') + '>' +
         (_jkDfType === 2 ? (i + 1) : z) + '</option>'; }).join('') + '</select>';
     const jzSel = '<select id="jkJiangZhi" style="' + selStyle + '">' +
-      QM.ZHI.map(function(z,i){ var cur = (_jkJiangZhi >= 0) ? _jkJiangZhi : chart.yueJiangIdx;
+      QM.ZHI.map(function(z,i){ const cur = (_jkJiangZhi >= 0) ? _jkJiangZhi : chart.yueJiangIdx;
         return '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + z + '</option>'; }).join('') + '</select>';
     // 两行: 首行三组用表格列; 次行两组改用 flex 均分, 使标签与选项紧贴(表格列做不到)
     // 贵人求法两套口诀只在【甲日】有别(甲日昼贵丑/未互换), 其余日干完全相同 —— 不说明会很费解
@@ -366,7 +351,7 @@ function _jkSetNum(v) {
   if (el) {
     try { el.innerHTML = _jkAdvNumHtml(_jkOpts()); } catch (e) { logErr('jkSetNum', e && e.message); }
     const inp = document.getElementById('jkNumInp');
-    if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e2) {} }
+    if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch {} }
   }
 }
 
@@ -498,7 +483,7 @@ function _closeJinKouPanel() {
   const div = document.getElementById('jinkoujueDIV');
   if (div) div.remove();
   _jkShow = false; _jkDifen = -1; _jkDayNight = 0; _jkJiang = 1;
-  _jkGuiren = 1; _jkNum = 0; _jkJiangZhi = -1; _jkDfType = 1; _jkRand = -1;
+  _jkGuiren = 1; _jkNum = 0; _jkJiangZhi = -1; _jkDfType = 1;
 }
 
 /* 自适应字号 —— 不用 clamp()/vw: 部分 Android System WebView 版本不支持 clamp,
@@ -528,7 +513,12 @@ window.addEventListener('orientationchange', _jkFitFont);
   function resetToggles() {
     _diShenShow = false;
     _renShenShow = false;
+    paintDiBaShen(false);
+    paintRenBaShen(false);
     _jkShow = false;
+    const jk = document.getElementById('jinkoujueDIV');
+    if (jk) jk.style.display = 'none';
+    ['btnDiShen', 'btnRenShen', 'btnJinKou'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.remove('on'); });
   }
 
   return {

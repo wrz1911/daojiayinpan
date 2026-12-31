@@ -282,7 +282,7 @@ function scrollIntoViewSoon(el) {
     try {
       if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) {
-      try { el.scrollIntoView(); } catch (e2) { /* 忽略 */ }
+      try { el.scrollIntoView(); } catch { /* 忽略 */ }
     }
   }, 40);
 }
@@ -459,10 +459,9 @@ function mingliPickMonth(idx) {
 }
 
 /** 兼容旧入口: 直接给年份 → 选该年 */
-export function mingliLiuyue(year) { mingliPickYear(year); }
 
 /** 点流月 → 该节气月内的流日 */
-function mingliLiuri(y, m, gz, lyYear) {
+function mingliLiuri(y, m, gz) {
   let box = document.getElementById('liuriBox');
   if (!box) return;
   let arr = _baziLiuRi(y, m, gz);
@@ -594,7 +593,7 @@ function renderMingli(data, containerId) {
     h += '<div id="panHead" class="bz-pan"><TABLE class="pan" id="headTable">';
     h += '<TR><TD colspan="5" style="line-height:30px">' +
          '<font style="color:var(--c-gold)">名称：</font><font id="name">' + (escHtml(data.name)) + '</font>&emsp;' +
-         '<font style="color:var(--c-gold)">性别：</font><font id="gender">' + data.gender + '</font>&emsp;' +
+         '<font style="color:var(--c-gold)">性别：</font><font id="gender">' + escHtml(data.gender) + '</font>&emsp;' +
          '<font style="color:var(--c-gold)">生肖：</font>' + data.shengXiao + '</TD></TR>';
     // 日期格式: 1986-12-11(农历十一月初十)
     let birthYmd = qr.gongli.replace(/^(\d+)年(\d+)月(\d+)日.*$/, function (m, a, b, c) {
@@ -923,8 +922,5 @@ function mingliFixLayout() {
     —— 两者的九宫都由 yinpan_app.js 的 buildPaipanGrid 生成(同构),
        故直接用窗口的 showYixing, 不再另做占位实现。
     保留本函数名作为别名, 以防外部按旧名调用。 */
-function showMingliYixing() {
-  showYixing();
-}
 
-export { renderMingli, renderMingliInputs, mingliYun, mingliFixLayout, mingliBtn, mingliState, showMingliYixing };
+export { renderMingli, renderMingliInputs, mingliYun, mingliFixLayout, mingliBtn, mingliState };

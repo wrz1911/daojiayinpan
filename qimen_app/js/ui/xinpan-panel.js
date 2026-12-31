@@ -17,7 +17,6 @@ const ZHI2G = QM.ZHI2G_OBJ;
 const MA_POS = QM.MP;
 
 let _xpData = {};
-let _xpManual = {};
 let _xpBgSizhu = '';
 let _xpBgNongli = '';
 let _xpBgKongWang = '';
@@ -33,7 +32,6 @@ let _deps = {};
 
 [1,2,3,4,6,7,8,9].forEach(g => {
   _xpData[g] = {shen:'', tian:'', di:'', xing:'', men:'', ma:false, kong:false};
-  _xpManual[g] = false;
 });
 
 export function initXinpanPanel(deps) {
@@ -46,7 +44,6 @@ export function initXinpanPanel(deps) {
 export function clearXinpan() {
   [1,2,3,4,6,7,8,9].forEach(g => {
     _xpData[g] = {shen:'', tian:'', di:'', xing:'', men:'', ma:false, kong:false};
-    _xpManual[g] = false;
   });
   renderXinpan(true);
 }
@@ -105,7 +102,7 @@ export function restoreXp(r) {
   
 }
 
-export function renderXinpan(useBg) {
+function renderXinpan(useBg) {
   try {
   let palaces = {};
   let kongGongs = {};
@@ -148,7 +145,6 @@ export function renderXinpan(useBg) {
 
 
 
-  let mkTag = '<span class="cx-horse" style="font-size:18px">马</span>';
   let sizhuParts = _xpBgSizhu ? _xpBgSizhu.split(/\s+/) : [];
   // 玄女16诀(外盘四角)排布要用时支与阴阳遁(阳顺阴逆)。原先这两值只在 renderPan 里赋值,
   // 心盘没设 → 用户 2026-09-22 要求把玄女16诀也放进心盘, 故在此补齐, 否则取到 undefined。
@@ -244,14 +240,11 @@ function autoFillXinpan(anchorGong) {
 
 // 获取当前阴遁/阳遁
 function xpGetYinYang() {
-  if (typeof _xpBgIsYin !== 'undefined') return _xpBgIsYin;
-  if (_xpBgJu && _xpBgJu.length > 0) return _xpBgJu.charAt(0) === '阴';
-  return true;
+  return _xpBgIsYin !== undefined ? _xpBgIsYin : true;
 }
 
 const _xinpanEditor = createXinpanEditor({
   getXpData: () => _xpData,
-  getXpManual: () => _xpManual,
   getYinYang: () => xpGetYinYang(),
   setCalcJu: (label) => { _xpCalcJu = label; },
   setEditGong: (v) => { _xpEditGong = v; },

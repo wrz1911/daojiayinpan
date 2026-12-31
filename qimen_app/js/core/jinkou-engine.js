@@ -555,7 +555,6 @@ function jinkoujueChart(opt) {
 
 export {
   JK_WX_NAME, JK_ZHI_WX,
-  jinkoujueChart, jinkoujueShenSha, jinkoujueDun, jinkoujueDifenFrom,
+  jinkoujueChart, jinkoujueDun, jinkoujueDifenFrom,
   jinkoujueYinKe, jinkoujueLiuQin, jinkoujueXianQiRenYuan, jinkoujueXianQiGuiShen,
-  _jkYongwei,
 };

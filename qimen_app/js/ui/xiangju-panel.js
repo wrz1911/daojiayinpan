@@ -48,9 +48,7 @@ function _toggleXiangJu(noScroll){
       '<TR id="tdTitle"><TD>旬首</TD><TD>值符</TD><TD>值使</TD><TD>空亡</TD><TD>马星</TD></TR>'+
       '<TR><TD>'+wxSpan(xunShouGZ)+'</TD><TD>天'+zhiFu+'星</TD><TD>'+zhiShi+'门</TD><TD>'+wxSpan(kongWangStr)+'</TD><TD>'+wxSpan(maStr)+'</TD></TR>'+
       '</TABLE></div>'+gridHTML;
-    html=html.replace(/<TABLE[^>]*id="btnTable1"[^>]*>[\s\S]*?<\/TABLE>/gi,'');
-    html=html.replace(/<div[^>]*id="yixinghuandouDIV"[^>]*><\/div>/gi,'');
-    parts.push('<div class="xj-pan" style="margin:8px 0">'+html+'</div>');
+        parts.push('<div class="xj-pan" style="margin:8px 0">'+html+'</div>');
   }
   let ui='<div style="padding:6px 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap">';
 ui+='<span style="font-size:13px;color:var(--c-text-2)">年:</span>';
@@ -63,7 +61,7 @@ ui+='<span data-xj-refresh="1" style="display:inline-block;padding:4px 14px;font
 ui+='</div>';
 div.innerHTML=ui+parts.join('');
   // 山向盘禁用宫位点击解释
-  div.querySelectorAll('[id^="gong"]').forEach(x => {x.onclick=null;x.style.cursor='default';});
+  div.querySelectorAll('[id^="gong"]').forEach(x => { x.style.cursor = 'default'; });
   // Restore saved values
   setTimeout(() => {
     let rd=div.querySelector('input[name="xjuYear"][value="'+_xjuYearSaved+'"]');

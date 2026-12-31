@@ -1,6 +1,5 @@
 // 穿壬信息面板与结果渲染(展示层 ESM 模块) —— chuanRenChart 计算直引 core/chuanren-engine.js, 大运直引 core/bazi-dayun.js
 import { logErr } from './ui/error-log.js';
-import { QM } from './core/constants.js';
 import { buildPaipanGrid, colorSpan, wxSpan as _wxSpanGrid } from './ui/grid-view.js';
 import { recalcPalaceMarks } from './core/palace-rules.js';
 import { termSpan as _termSpan } from './ui/term-tip.js';

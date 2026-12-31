@@ -67,7 +67,7 @@ async function _fsRead() {
     const fp = await documentDir() + STORAGE_DIR + '/' + STORAGE_FILE;
     if (!(await exists(fp))) return null;
     return await readTextFile(fp);
-  } catch(e) { return null; }
+  } catch { return null; }
 }
 
 async function _syncToFile() {
@@ -140,8 +140,7 @@ function savePan() {
   try {
   let panWrap = document.getElementById('panWrap');
   if (!panWrap) return;
-  let titleEl = document.getElementById('title');
-  let defaultName = (titleEl ? titleEl.innerText : '') || '';
+  let defaultName = '';
   // 命理模块(panType 6): 保存时默认用「姓名」框的内容作事项名称
   if (getPanType() === 6 && getMlVals() && getMlVals().name) defaultName = getMlVals().name;
   let h = '<div style="padding:16px 16px 8px">' +
@@ -271,7 +270,7 @@ function _renderHistorySheet(isRefresh = false) {
     } else {
       h += '<div style="padding:2px 16px 0;font-size:11px;color:var(--c-text-5);text-align:center">点击记录加载排盘</div>';
       h += '<div id="sheetHistoryList" style="padding:0 16px">';
-      filtered.forEach((r, i) => {
+      filtered.forEach((r) => {
         let origIdx = saved.indexOf(r);
         let modeLabel = modeLabels[r.mode] || r.mode || '时盘';
         let d = r.date ? new Date(r.date) : null;
@@ -297,7 +296,7 @@ function _renderHistorySheet(isRefresh = false) {
     }
     _openSheet(h);
     bindHistorySheetEvents();
-  } catch(e) { _openSheet('<div style="padding:20px;color:var(--c-text-4)">加载失败</div>'); }
+  } catch { _openSheet('<div style="padding:20px;color:var(--c-text-4)">加载失败</div>'); }
 }
 
 function bindHistorySheetEvents() {
@@ -426,7 +425,6 @@ function loadSaved(i) {
     if (yhd) yhd.style.display = 'none';
     if (r.mode === 'xin' && r._xpData) {
       restoreXp(r);
-      document.getElementById('xinpanPanel').style.display = '';
     }
     if (r.mode) setSaveMode(r.mode);
     renderBottomBar();
@@ -436,33 +434,6 @@ function loadSaved(i) {
     const rawTitle = (r.title && String(r.title).trim()) ? String(r.title).trim() : '排盘记录';
     showToast('已载入「' + (rawTitle.length > 26 ? rawTitle.slice(0, 26) + '…' : rawTitle) + '」');
   } catch(e){ logErr('loadSaved', e && e.message); }
-}
-
-function delChecked() {
-  if (!confirm('确认删除当前模块的全部记录？此操作不可撤销。')) return;
-  let saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-  saved = saved.filter(r => r.mode !== getSaveMode());
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-  _syncToFile();
-  renderBottomBar();
-  _renderHistorySheet();
-}
-
-async function _exportJSON() {
-  let data = localStorage.getItem(STORAGE_KEY) || '[]';
-  if (window.__TAURI__) {
-    try {
-      const {writeTextFile, mkdir, exists} = window.__TAURI__.fs;
-      const {downloadDir} = window.__TAURI__.path;
-      const dir = await downloadDir() + STORAGE_DIR;
-      if (!(await exists(dir))) await mkdir(dir, {recursive:true});
-      let ts = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
-      await writeTextFile(dir+'/qimen_'+ts+'.json', data);
-      showToast('已导出到下载目录');
-    } catch(e) { _downloadBlob(data); }
-  } else {
-    _downloadBlob(data);
-  }
 }
 
 function _downloadBlob(data) {
@@ -564,10 +535,6 @@ function _importJSON() {
   return {
     openSave: savePan,
     toggleHistory: showSavedList,
-    loadSaved,
     syncFromFile: _syncFromFile,
-    // 保留已实现的功能入口(当前界面未放按钮, 供后续决定是否接入)
-    deleteAllInMode: delChecked,
-    exportToDownload: _exportJSON,
   };
 }
