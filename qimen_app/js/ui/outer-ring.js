@@ -13,6 +13,7 @@ import { QM } from '../core/constants.js';
 import { buildXuanNvMap, buildXuanNv4Map } from '../core/aux-deities.js';
 import { rotatePalaces, recalcPalaceMarks } from '../core/palace-rules.js';
 import { buildPaipanGrid, colorSpan, anGanColor } from './grid-view.js';
+import { syncPanRowHeights } from './grid-align.js';
 import { showJinKouHelp, showXuanNvHelp } from './help-dialog.js';
 import { lightTap } from './haptics.js';
 import { prefersReducedMotion, playTextFadeIn } from './motion.js';
@@ -113,23 +114,8 @@ export function showYixing() {
    if(firstShow) setTimeout(() => { let top=0,el=div; while(el){top+=el.offsetTop;el=el.offsetParent;} window.scrollTo({top:top-60,behavior:'smooth'}); }, 20);
    // 延迟对齐暗干，多次尝试确保渲染完成
   function alignYX() {
-	    let contents = div.querySelectorAll('#content');
-	    for(let ti = 0; ti < contents.length; ti++) {
-	      let ct = contents[ti];
-	      // 行高同步
-	      let yxTR = ct.querySelectorAll('#pan tr');
-	      let yL = ct.querySelectorAll('#rightTable tr');
-	      let yR = ct.querySelectorAll('#leftTable tr');
-	      for(let ri = 0; ri < 3; ri++) {
-	        if (!yxTR[ri]) continue;
-	        let rH = yxTR[ri].getBoundingClientRect().height;
-	        if (rH > 0) {
-	          if (yL[ri]) yL[ri].style.height = rH + 'px';
-	          if (yR[ri]) yR[ri].style.height = rH + 'px';
-	        }
-	      }
-	    }
-	  }
+    div.querySelectorAll('#content').forEach(ct => syncPanRowHeights(ct));
+  }
   setTimeout(alignYX, 10);
 }
 

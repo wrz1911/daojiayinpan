@@ -7,6 +7,7 @@
 import { shanxiangChart } from '../core/shanxiang-engine.js';
 import { recalcPalaceMarks } from '../core/palace-rules.js';
 import { buildPaipanGrid, colorSpan, wxSpan, anGanColor } from './grid-view.js';
+import { syncPanRowHeights, alignYinGan } from './grid-align.js';
 
 let _xjuDegSaved = '', _xjuYearSaved = '0';
 
@@ -74,20 +75,10 @@ div.innerHTML=ui+parts.join('');
   let xd2=div.querySelector('#xjuDeg'); if(xd2) xd2.onchange = function(){let v=parseInt(this.value);if(isNaN(v)||v<0)this.value=0;else if(v>359)this.value=359;refreshXiangJu();};
   let chgBtn=div.querySelector('[data-xj-refresh]'); if(chgBtn) chgBtn.onclick = refreshXiangJu;
   if(!noScroll)setTimeout(() => {let btn=document.getElementById('btnXiangJu');if(btn){let top=btn.getBoundingClientRect().top+window.pageYOffset;let offset=34;/* 顶部模式栏高度 */window.scrollTo({top:top-offset,behavior:'smooth'});}},200);
-  // Re-align after display: square gongs, row sync, and yinGan positions
+  // Re-align after display: row sync + yinGan alignment (统一复用 grid-align.js)
   setTimeout(() => {
-    div.querySelectorAll('.xj-pan').forEach(pan => {
-      // Row height sync
-      let pRows=pan.querySelectorAll('#pan tr'),lRows=pan.querySelectorAll('#leftTable tr'),rRows=pan.querySelectorAll('#rightTable tr');
-      for(let i=0;i<3&&i<pRows.length;i++){let rh=pRows[i].getBoundingClientRect().height;if(rh>0){if(lRows[i])lRows[i].style.height=rh+'px';if(rRows[i])rRows[i].style.height=rh+'px';}}
-      // YinGan alignment: left side (gong4,3,8) align to tian, right side (gong2,7,6) align to xing
-      [4,3,8].forEach(g => {let y=pan.querySelector('#yinGan'+g),t=pan.querySelector('#tian'+g),go=pan.querySelector('#gong'+g);if(y&&t&&go){y.style.paddingTop=Math.max(0,t.getBoundingClientRect().top-go.getBoundingClientRect().top)+'px';y.style.textAlign='right';y.style.verticalAlign='top';y.style.fontSize='15px';y.style.lineHeight='25px';y.style.color='var(--c-text)';}});
-      [2,7,6].forEach(g => {let y=pan.querySelector('#yinGan'+g),x=pan.querySelector('#xing'+g),go=pan.querySelector('#gong'+g);if(y&&x&&go){y.style.paddingTop=Math.max(0,x.getBoundingClientRect().top-go.getBoundingClientRect().top)+'px';y.style.textAlign='left';y.style.verticalAlign='top';y.style.fontSize='15px';y.style.lineHeight='25px';y.style.color='var(--c-text)';}});
-      let y9=pan.querySelector('#yinGan9'),y1=pan.querySelector('#yinGan1');
-      if(y9){y9.style.verticalAlign='bottom';y9.style.fontSize='15px';y9.style.color='var(--c-text)';}
-      if(y1){y1.style.verticalAlign='top';y1.style.fontSize='15px';y1.style.color='var(--c-text)';}
-    });
-  },50);
+    div.querySelectorAll('.xj-pan').forEach(pan => { syncPanRowHeights(pan); alignYinGan(pan); });
+  }, 50);
   // Self-verification: compare rendered DOM against expected paipanrest data
 }
 

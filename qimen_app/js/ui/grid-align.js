@@ -29,53 +29,57 @@ window.addEventListener('resize', () => fixYinGanAlign(), { passive: true });
   }
 }
 
+export function syncPanRowHeights(scope) {
+  const pRows = scope.querySelectorAll('#pan tr');
+  const lRows = scope.querySelectorAll('#leftTable tr');
+  const rRows = scope.querySelectorAll('#rightTable tr');
+  for (let i = 0; i < 3 && i < pRows.length; i++) {
+    const rh = pRows[i].getBoundingClientRect().height;
+    if (rh > 0) {
+      if (lRows[i]) lRows[i].style.height = rh + 'px';
+      if (rRows[i]) rRows[i].style.height = rh + 'px';
+    }
+  }
+}
+
+/* 侧边阴干的纵向基准(已确认): 巽4 震3 艮8 对【天盘干】, 坤2 兑7 乾6 对【九星】;
+   坎1 离9 各有上下定位。opts.applyBaseStyle=false 时只回写 paddingTop(供移星换斗副盘继承自身样式);
+   主盘默认 fontSize 15px/lineHeight 25px, 命理盘传 var(--pan-fs-sm)/var(--pan-lh-sm)。 */
+export function alignYinGan(scope, opts = {}) {
+  const applyBase = opts.applyBaseStyle !== false;
+  const fs = opts.fontSize || '15px';
+  const lh = opts.lineHeight || '25px';
+  const alignOne = (g, prefix, align) => {
+    const yin = scope.querySelector('#yinGan' + g);
+    const anchor = scope.querySelector(prefix + g);
+    const gong = scope.querySelector('#gong' + g);
+    if (!yin || !anchor || !gong) return;
+    yin.style.paddingTop = Math.max(0, anchor.getBoundingClientRect().top - gong.getBoundingClientRect().top) + 'px';
+    if (applyBase) {
+      yin.style.textAlign = align;
+      yin.style.verticalAlign = 'top';
+      yin.style.fontSize = fs;
+      yin.style.lineHeight = lh;
+      yin.style.color = 'var(--c-text)';
+    }
+  };
+  [4, 3, 8].forEach(g => alignOne(g, '#tian', 'right'));
+  [2, 7, 6].forEach(g => alignOne(g, '#xing', 'left'));
+  if (!applyBase) return;
+  const y9 = scope.querySelector('#yinGan9'), y1 = scope.querySelector('#yinGan1');
+  if (y9) { y9.style.verticalAlign = 'bottom'; y9.style.fontSize = fs; y9.style.color = 'var(--c-text)'; }
+  if (y1) { y1.style.verticalAlign = 'top'; y1.style.fontSize = fs; y1.style.color = 'var(--c-text)'; }
+}
+
 export function fixYinGanAlign() {
-  // 主盘 + 移星换斗统一处理
+  // 主盘 + 移星换斗统一处理(行高同步与阴干对齐逻辑单源复用上方函数)
   let containers = [document];
   let yxDIV = document.getElementById('yixinghuandouDIV');
   if (yxDIV && yxDIV.style.display === 'block') {
     yxDIV.querySelectorAll('#content').forEach(c => { containers.push(c); });
   }
-
   containers.forEach(scope => {
-    let isMain = (scope === document);
-    // 行高同步
-    let pRows = scope.querySelectorAll('#pan tr');
-    let lRows = scope.querySelectorAll('#leftTable tr');
-    let rRows = scope.querySelectorAll('#rightTable tr');
-    for(let i = 0; i < 3 && i < pRows.length; i++) {
-      let rh = pRows[i].getBoundingClientRect().height;
-      if (rh > 0) {
-        if (lRows[i]) lRows[i].style.height = rh + 'px';
-        if (rRows[i]) rRows[i].style.height = rh + 'px';
-      }
-    }
-    /* 侧边阴干的纵向基准(已确认): 巽4 震3 艮8 对【天盘干】, 坤2 兑7 乾6 对【九星】;
-       坎1 离9 不参与对齐(它们分处上下, 各有 HTML 内联的 padding 定位)。
-       做法是量出基准元素的 top 与宫顶之差写进 paddingTop —— 依赖行高,
-       所以必须等字体就绪后重算, 见 scheduleYinGanAlign。 */
-    [4,3,8].forEach(g => {
-      let yin = scope.querySelector('#yinGan'+g);
-      let tian = scope.querySelector('#tian'+g);
-      let gong = scope.querySelector('#gong'+g);
-      if (!yin || !tian || !gong) return;
-      let go = gong.getBoundingClientRect().top;
-      yin.style.paddingTop = Math.max(0, tian.getBoundingClientRect().top - go) + 'px';
-      if (isMain) { yin.style.textAlign = 'right'; yin.style.verticalAlign = 'top'; yin.style.fontSize = '15px'; yin.style.lineHeight = '25px'; yin.style.color = 'var(--c-text)'; }
-    });
-    [2,7,6].forEach(g => {
-      let yin = scope.querySelector('#yinGan'+g);
-      let xing = scope.querySelector('#xing'+g);
-      let gong = scope.querySelector('#gong'+g);
-      if (!yin || !xing || !gong) return;
-      let go = gong.getBoundingClientRect().top;
-      yin.style.paddingTop = Math.max(0, xing.getBoundingClientRect().top - go) + 'px';
-      if (isMain) { yin.style.textAlign = 'left'; yin.style.verticalAlign = 'top'; yin.style.fontSize = '15px'; yin.style.lineHeight = '25px'; yin.style.color = 'var(--c-text)'; }
-    });
-    if (isMain) {
-      let y9 = scope.querySelector('#yinGan9'), y1 = scope.querySelector('#yinGan1');
-      if (y9) { y9.style.verticalAlign = 'bottom'; y9.style.fontSize = '15px'; y9.style.color = 'var(--c-text)'; }
-      if (y1) { y1.style.verticalAlign = 'top'; y1.style.fontSize = '15px'; y1.style.color = 'var(--c-text)'; }
-    }
+    syncPanRowHeights(scope);
+    alignYinGan(scope, { applyBaseStyle: scope === document });
   });
 }

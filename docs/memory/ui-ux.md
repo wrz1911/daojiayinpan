@@ -37,6 +37,8 @@
   - `#pan` 使用 `table-layout:fixed` 三列均分，不用特殊列宽百分比（避免中列宫格因 `aspect-ratio:1/1` 被压矮导致星门/干门行错位）；行首符号 `float:left`（`.panItem span:nth-of-type(1){float:left}`）让神/星/门/干等 inline/block 混排符号同高对齐。
   - 外圈 `#waipan1~12` 与中宫暗干 `yinGan` 都是**功能性内容**（中宫规则「中宫不写、寄坤二」，四角 `#ma1~#ma4` 为马星位），不是多余占位空白，不要当冗余删掉。
   - 中文字体就绪较晚时阴干对齐需重算（`fixYinGanAlign` 已补 `fonts.ready` 监听）。
+  - **对齐逻辑单一来源（`ui/grid-align.js`）**：`syncPanRowHeights(scope)`（将 `#pan` 前三行高写入 `#leftTable`/`#rightTable`）与 `alignYinGan(scope, { applyBaseStyle, fontSize, lineHeight })` 供时/刻主盘（`15px`/`25px`）、移星换斗副盘（`applyBaseStyle:false` 只回写 `paddingTop`）、向角度选局（默认参数）、命理盘（`var(--pan-fs-sm)`/`var(--pan-lh-sm)`）四处共用；原有 4 份手写重复循环与 `qimen_mingli.js` 的 `_noAR` 垫片已删。
+  - **金口诀渲染结构**：`toggleJinKouJue` 只负责开关状态/容器挂载/动效滚动（约 21 行，有 ≤45 行测试守护），具体渲染拆为 `jinkou-panel.js` 内 `_jkCellHtml`/`_jkGridCellsHtml`/`_jkInfoTableHtml`/`_jkInputAreaHtml`/`_renderJinKouPanel`；先起法报数区的 `#jkAdvNum` 外层容器**只由 `_jkAdvNumSection` 生成一次**，`_jkAdvNumHtml` 仅返回内部片段供 `_jkSetNum` 原地更新（防止双层同名 ID 嵌套且保持外层节点引用不变）。
 - **通用 CSS/表格教训**：
   - 表格内做视觉分组分行时，优先在**同一个 `<td>` 内放块级 `<div>`**，不要随意新增跨列 `<tr>`（新 `<tr>` 边框自成一块，视觉上像多塞了一个表格）。
   - 融合两个相邻表格区域时分隔线只留一条：注意 `#headTable td` 默认有四边 `border`，首行 cell 需 `border-top:none!important`；给 `.form-card` 补左右边框与表宽对齐。

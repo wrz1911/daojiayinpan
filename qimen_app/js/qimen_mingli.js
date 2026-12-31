@@ -27,6 +27,7 @@ import { logErr } from './ui/error-log.js';
 import { escHtml } from './ui/format-util.js';
 import { termSpan as _termSpan } from './ui/term-tip.js';
 import { buildPaipanGrid, colorSpan, anGanColor, wxSpan as _wxSpanGrid } from './ui/grid-view.js';
+import { syncPanRowHeights, alignYinGan } from './ui/grid-align.js';
 import { recalcPalaceMarks } from './core/palace-rules.js';
 import { baziMainRows, baziJiaoYunBlock } from './qimen_bazi.js';
 import { baziChart as _baziChart, baziLiuYue as _baziLiuYue, baziLiuRi as _baziLiuRi, baziLiuShi as _baziLiuShi } from './core/bazi-engine.js';
@@ -870,52 +871,16 @@ function syncStickyBar() {
   }
 }
 
-/** 命理盘渲染后处理: 宫位正方形 + 左右行高同步 + 阴干对齐(照时盘/山向) */
+/** 命理盘渲染后处理: 左右行高同步 + 阴干对齐(复用 grid-align, 字号取命理变量; 宫格正方形由 CSS 承担) */
 function mingliFixLayout() {
   if (!_stickyBuilt) { try { ensureStickyBar(); } catch (e) { logErr('mingli.stickyBar', e && e.message); } }
   let wrap = document.getElementById('panWrap');
   if (!wrap) return;
   let box = wrap.querySelector('#content');
   if (!box) return;
-  /* 宫位正方形: 已由 .pan-cell 的 aspect-ratio 保证, 旧环境才回写高度 */
-  let _noAR = !(window.CSS && CSS.supports && CSS.supports('aspect-ratio', '1 / 1'));
-  if (_noAR) {
-    [4, 9, 2, 3, 7, 8, 1, 6].forEach(function (g) {
-      let el = box.querySelector('#gong' + g);
-      if (el) { let w = el.getBoundingClientRect().width; if (w > 0) el.style.height = w + 'px'; }
-    });
-  }
-  /* 左右外圈行高与中宫对齐 */
-  let pRows = box.querySelectorAll('#pan tr'),
-      lRows = box.querySelectorAll('#leftTable tr'),
-      rRows = box.querySelectorAll('#rightTable tr');
-  for (let i = 0; i < 3 && i < pRows.length; i++) {
-    let rh = pRows[i].getBoundingClientRect().height;
-    if (rh > 0) {
-      if (lRows[i]) lRows[i].style.height = rh + 'px';
-      if (rRows[i]) rRows[i].style.height = rh + 'px';
-    }
-  }
-  /* 阴干对齐: 左列(4/3/8)贴天盘干, 右列(2/7/6)贴九星 */
-  [4, 3, 8].forEach(function (g) {
-    let y = box.querySelector('#yinGan' + g), t = box.querySelector('#tian' + g), go = box.querySelector('#gong' + g);
-    if (y && t && go) {
-      y.style.paddingTop = Math.max(0, t.getBoundingClientRect().top - go.getBoundingClientRect().top) + 'px';
-      y.style.textAlign = 'right';
-    }
-    if (y) { y.style.verticalAlign = 'top'; y.style.fontSize = 'var(--pan-fs-sm)'; y.style.lineHeight = 'var(--pan-lh-sm)'; y.style.color = 'var(--c-text)'; }
-  });
-  [2, 7, 6].forEach(function (g) {
-    let y = box.querySelector('#yinGan' + g), x = box.querySelector('#xing' + g), go = box.querySelector('#gong' + g);
-    if (y && x && go) {
-      y.style.paddingTop = Math.max(0, x.getBoundingClientRect().top - go.getBoundingClientRect().top) + 'px';
-      y.style.textAlign = 'left';
-    }
-    if (y) { y.style.verticalAlign = 'top'; y.style.fontSize = 'var(--pan-fs-sm)'; y.style.lineHeight = 'var(--pan-lh-sm)'; y.style.color = 'var(--c-text)'; }
-  });
-  let y9 = box.querySelector('#yinGan9'), y1 = box.querySelector('#yinGan1');
-  if (y9) { y9.style.verticalAlign = 'bottom'; y9.style.fontSize = 'var(--pan-fs-sm)'; y9.style.color = 'var(--c-text)'; }
-  if (y1) { y1.style.verticalAlign = 'top'; y1.style.fontSize = 'var(--pan-fs-sm)'; y1.style.color = 'var(--c-text)'; }
+  /* 左右外圈行高与阴干对齐统一复用 grid-align.js(字号随命理变量) */
+  syncPanRowHeights(box);
+  alignYinGan(box, { fontSize: 'var(--pan-fs-sm)', lineHeight: 'var(--pan-lh-sm)' });
 }
 
 /** 移星换斗: 命理盘与时盘**共用同一套逻辑**
