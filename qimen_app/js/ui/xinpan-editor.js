@@ -123,10 +123,12 @@ function open(g) {
 	    }
 	    h += '</div>';
 	  }
-	  h += '<div style="text-align:center;margin:8px 0">';
+	  h += '<div style="text-align:center;margin:8px 0 6px">';
 	  h += '<span id="xpAutoFillBtn" style="display:inline-block;padding:8px 20px;background:var(--c-btn-bg);color:var(--c-btn-fg);border-radius:20px;font-size:14px;cursor:pointer">以此宫推算全盘</span>';
 	  h += '</div>';
-	  h += '<div style="text-align:center"><span id="xpCloseBtn" style="font-size:13px;color:var(--c-text-3);cursor:pointer">关闭</span></div>';
+	  // 预留固定高度的锚点缺项引导提示位: 仅点按推算缺项时显示, 避免初次打开弹窗啰嗦说教且文字出现时不跳高度
+	  h += '<div id="xpFillHint" style="min-height:18px;margin:0 0 8px;font-size:12px;line-height:18px;text-align:center;color:var(--c-text-2)"></div>';
+	  h += '<div style="text-align:center;margin-top:4px"><span id="xpCloseBtn" style="font-size:14px;color:var(--c-text-2);background:var(--c-gray-bg);border:1px solid var(--c-border);cursor:pointer;padding:7px 30px;display:inline-block;border-radius:999px">关闭</span></div>';
 	  h += '</div>';
 
 	  overlay.innerHTML = h;
@@ -165,6 +167,8 @@ function open(g) {
 	    // 高亮选中按钮
 	    btn.style.cssText = 'display:inline-block;padding:6px 12px;margin:2px;border:1px solid var(--c-theme);border-radius:16px;font-size:14px;cursor:pointer;background:var(--c-btn-bg);color:var(--c-btn-fg)';
 
+	    if (hintActive) updateFillHint();
+
 	    // 坤2宫地盘干戊选择后弹出局数选择
 	    if (g === 2 && catKey === 'di' && val === '戊') {
 	      openJuSelect(val);
@@ -177,12 +181,35 @@ function open(g) {
 	    closeBtn.addEventListener('click', () => closeEditorOverlay(overlay));
 	  }
 
+	  // 锚点缺项引导: 引擎要求本宫齐「八神/天盘干/地盘干」才能以宫起课, 缺项时不再静默无反应
+	  let hintActive = false;
+	  function updateFillHint() {
+	    const el = document.getElementById('xpFillHint');
+	    if (!el) return;
+	    const cur = getXpData()[g] || {};
+	    const missing = [];
+	    if (!cur.shen) missing.push('八神');
+	    if (!cur.tian) missing.push('天盘干');
+	    if (!cur.di) missing.push('地盘干');
+	    el.textContent = (hintActive && missing.length) ? ('请先点选本宫：' + missing.join('、')) : '';
+	    if (!missing.length) hintActive = false;
+	  }
+
 	  // 推算全盘按钮
 	  let fillBtn = document.getElementById('xpAutoFillBtn');
 	  if (fillBtn) {
 	    fillBtn.addEventListener('click', e => {
 	      e.stopPropagation();
+	      lightTap();
 	      const anchorGong = g;
+	      const cur = getXpData()[anchorGong] || {};
+	      if (!cur.shen || !cur.tian || !cur.di) {
+	        hintActive = true;
+	        updateFillHint();
+	        return;
+	      }
+	      hintActive = false;
+	      updateFillHint();
 	      setTimeout(() => { onAutoFill(anchorGong); }, 50);
 	    });
 	  }

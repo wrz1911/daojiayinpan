@@ -145,3 +145,61 @@ test('心盘编辑器 WAAPI 退场竞态: 关闭后立即重开另一宫, 旧动
   w.localStorage.removeItem('qimen_errlog');
   w.close();
 });
+
+test('心盘编辑器: 锚点缺项点推算给出动态引导提示且不关闭弹窗, 选齐自动消隐后正常推算成功', async (t) => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  t.after(() => { try { w.localStorage.removeItem('qimen_errlog'); } catch {} try { w.close(); } catch {} });
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.scrollTo = () => {};
+  w.eval(bundle);
+  await sleep(180);
+  w.__debug.setPanType(3);
+  await sleep(100);
+
+  const td4 = Array.from(w.document.querySelectorAll('td#gong4')).find((el) => !el.closest('#yixinghuandouDIV'));
+  td4.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await sleep(30);
+  const ov = w.document.getElementById('xpOverlay');
+  assert.equal(ov.style.display, 'flex', '编辑器弹窗打开');
+  const hint0 = w.document.getElementById('xpFillHint');
+  assert.equal(hint0.textContent, '', '初次打开编辑器不预显说教提示');
+
+  // 缺全部三项时点推算: 弹窗不关、给出具体缺项提示
+  w.document.getElementById('xpAutoFillBtn').click();
+  await sleep(30);
+  assert.equal(ov.style.display, 'flex', '缺项时点推算不关闭弹窗(留在编辑器继续点选)');
+  assert.ok(hint0.textContent.includes('八神') && hint0.textContent.includes('天盘干') && hint0.textContent.includes('地盘干'), '提示列出全部三项缺项: ' + hint0.textContent);
+
+  // 点选八神后实时少一项
+  ov.querySelector('span[data-cat="shen"][data-val="符"]').click();
+  await sleep(20);
+  assert.ok(!hint0.textContent.includes('八神'), '补选八神后提示不再含八神');
+  assert.ok(hint0.textContent.includes('天盘干') && hint0.textContent.includes('地盘干'), '提示仍含剩余天盘干与地盘干');
+
+  // 再补天盘干、地盘干后提示自动清空
+  ov.querySelector('span[data-cat="tian"][data-val="戊"]').click();
+  ov.querySelector('span[data-cat="di"][data-val="戊"]').click();
+  await sleep(20);
+  assert.equal(hint0.textContent, '', '三项要素选齐后提示自动消隐');
+
+  // 再次点推算: 正常起课并收起弹窗
+  w.document.getElementById('xpAutoFillBtn').click();
+  await sleep(200);
+  const g4 = w.document.getElementById('gong4');
+  assert.ok(g4 && g4.textContent.trim().length > 0, '选齐要素后正常推算出心盘内容');
+  assert.equal(ov.style.display, 'none', '推算成功后弹窗正常关闭');
+
+  // 关闭按钮为圆角胶囊样式
+  td4.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await sleep(30);
+  assert.ok(w.document.getElementById('xpCloseBtn').style.borderRadius.includes('999px'), '次级关闭按钮为圆角胶囊样式');
+  assert.equal(w.localStorage.getItem('qimen_errlog'), null, '全程零内部错误');
+});
+

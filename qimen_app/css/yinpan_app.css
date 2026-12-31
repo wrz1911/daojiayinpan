@@ -1286,8 +1286,8 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   transition:transform .14s ease, box-shadow .2s ease !important;
 }
 /* 术语气泡玉青胶囊关闭按钮: 与全局按钮一致的按压微缩过渡 */
-#termTipClose{ transition:transform .15s ease, box-shadow .2s ease; }
-#termTipClose:active{ transform:scale(0.95); }
+#termTipClose, #xpCloseBtn{ transition:transform .15s ease, box-shadow .2s ease; }
+#termTipClose:active, #xpCloseBtn:active{ transform:scale(0.95); }
 #aboutCloseBtn:active{ transform:scale(0.96); }
 
 /* 金口诀面板: 当前选中地分宫一眼可辨的青玉内环高亮(替代旧淡灰底), 墨青格线防串字, 五行文字色完全不变 */
@@ -1644,7 +1644,7 @@ select:focus-visible, input:focus-visible, button:focus-visible,
   .btn, #topBar label, #bottomBar #barHistoryBtn, #bottomBar #barSaveBtn, #bottomBar #barAboutBtn,
   #jinkoujueDIV [data-jkadv], #jinkoujueDIV [data-jk], [id^="palace_tab_"][id$="_tabs"] > span,
   #sheetFilters .sheetFilterBtn, #sheetHistoryList > div, #sheetSaveBtn, #sheetCancelBtn,
-  #xpEditorCard .xp-btn, #xpAutoFillBtn, #xpJuBtn2, #xpJuBtn5, #xiangjuDIV [data-xj-refresh], #termTipClose{ transition-property:background-color, background, color, border-color, box-shadow, opacity !important; }
+  #xpEditorCard .xp-btn, #xpAutoFillBtn, #xpJuBtn2, #xpJuBtn5, #xiangjuDIV [data-xj-refresh], #termTipClose, #xpCloseBtn{ transition-property:background-color, background, color, border-color, box-shadow, opacity !important; }
   /* 底部抽屉避让键盘的 bottom 过渡关闭, 但保留 transform 滑入滑出(其关闭依赖 300ms 定时器隐藏, 不可关 transform 过渡) */
   #bottomSheet{ transition-property:transform !important; }
 }
