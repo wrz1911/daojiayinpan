@@ -1,9 +1,11 @@
 /**
- * 十二长生「拼音式注音」测试(用户反馈: 参考新版原生 yinpanqimen 悬浮在天干上方, 双干/寄干单独分列)
- * 锁定:
- *  - 注音写入 stateTian/stateDi 绝对定位悬浮层(不占宫格行高, 容器不施加 transform)
- *  - 单干一列居中, 双干/寄干拆成各自独立的 span 列, 每列词与对应干字一一对应(顺序正确, 不混串)
- *  - 关闭后 innerHTML 清空且恢复初始占位样式; reduced-motion 下文字照常显示且零动画
+ * 十二长生「一字简写拼音注音」测试
+ * 用户反馈收口: 参考新版程序悬浮干上方像拼音 + 双干/寄干单独分列 + 不碰边框 + 尽量贴近字正中央上方 + 一字简写
+ * 口径:
+ *  - 每干对应一个标准一字简写(生沐冠临旺衰病死墓绝胎养), 悬浮在该干字精确中心正上方, 0 偏差居中;
+ *  - 四维宫跨两支按本宫地盘首干阴阳定支(阳干取阳支, 阴干取阴支, 与奇门经典四维定支法一致), 四正宫用本宫地支;
+ *  - 双干/寄干每个干各自独立一列(列数 = 干字数, 每列恰好 1 字), 不重叠、不碰四向边框;
+ *  - core/constants.js 原始 CHANGSHENG 表不改动; 关闭清空还原; reduced-motion 零动画文字完整。
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +17,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test('长生状态拼音式注音: 悬浮干上方不占行高, 双干/寄干单独分列一一对应, 关闭清空', async (t) => {
+test('长生状态一字注音: 每干一字悬浮字正中央上方, 双干/寄干独立分列, 不碰四向边框', async (t) => {
   const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
   const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
   const vc = new VirtualConsole();
@@ -37,156 +39,147 @@ test('长生状态拼音式注音: 悬浮干上方不占行高, 双干/寄干单
   w.__debug.doPan();
   await sleep(80);
 
-  // 在宿主 document 上渲染宫格 DOM, 再加载独立 ESM 实例以注入双干/寄干受控 palaces
   globalThis.window = w;
   globalThis.document = w.document;
   t.after(() => { delete globalThis.window; delete globalThis.document; });
   const outer = await import(pathToFileURL(path.join(ROOT, 'qimen_app/js/ui/outer-ring.js')).href);
-  const { CHANGSHENG, CS_IDX } = await import(pathToFileURL(path.join(ROOT, 'qimen_app/js/core/constants.js')).href);
-
-  // 构造含单干、双干天盘、寄干地盘的受控数据, 先让 DOM 文本与 mock 对齐以便字宽推算
-  const mock = {
-    gong4: { tian: '丙戊', di: '壬己' },
-    gong9: { tian: '庚', di: '辛癸' },
-    gong1: { tian: '癸', di: '丁' },
+  const { CHANGSHENG, CS } = await import(pathToFileURL(path.join(ROOT, 'qimen_app/js/core/constants.js')).href);
+  const ONE = { '长生': '生', '沐浴': '沐', '冠带': '冠', '临官': '临', '帝旺': '旺' };
+  const START = { 甲: 11, 乙: 6, 丙: 2, 丁: 9, 戊: 2, 己: 9, 庚: 5, 辛: 0, 壬: 8, 癸: 3 };
+  const YANG = new Set(['甲', '丙', '戊', '庚', '壬']);
+  const expectedOne = (gan, z) => {
+    const off = YANG.has(gan) ? ((z - START[gan] + 12) % 12) : ((START[gan] - z + 12) % 12);
+    return ONE[CS[off]] || CS[off];
   };
-  for (const g of [4, 9, 1]) {
-    const m = mock['gong' + g];
-    w.document.getElementById('tian' + g).textContent = m.tian;
-    w.document.getElementById('di' + g).textContent = m.di;
+  const textCols = (el) => Array.from(el.querySelectorAll('span')).map((s) => s.textContent);
+
+  // 受控 mock: 巽4 角宫地盘首干壬(阳) -> 取阳支辰4; 双干丙戊各查辰4, 寄干壬己各查辰4
+  const mock = {
+    gong4: { tian: '丙戊', di: '壬己' }, // 辰4: 丙冠带->冠, 戊冠带->冠; 壬墓->墓, 己衰->衰
+    gong9: { tian: '辛丙', di: '丁' },   // 离9 午6: 辛病->病, 丙旺->旺(双干各不同且单独一列); 丁临官->临
+    gong1: { tian: '癸', di: '甲' },     // 坎1 子0: 癸临->临, 甲沐浴->沐
+  };
+  for (const g of [1, 4, 9]) {
+    w.document.getElementById('tian' + g).textContent = mock['gong' + g].tian;
+    w.document.getElementById('di' + g).textContent = mock['gong' + g].di;
   }
-  // 其余宫在 mock 中置空干, 验证空干宫不报错且注音层收起
   for (let g = 1; g <= 9; g++) {
     if (g === 5 || mock['gong' + g]) continue;
     mock['gong' + g] = { tian: '', di: '' };
   }
-  outer.initOuterRing({
-    getPalaces: () => mock,
-    getKongGongs: () => ({}),
-  });
+  outer.initOuterRing({ getPalaces: () => mock, getKongGongs: () => ({}) });
 
-  // 1. 开启长生: 双干丙戊 → 两列独立 span, 各对应 CHANGSHENG[丙]/CHANGSHENG[戊] 在巽4 的状态
+  // 1. 开启: 双干/寄干各自一列、每列 1 字、词与干严格对应
   animCalls.length = 0;
   outer.showState();
-  assert.equal(w.document.getElementById('btn2').classList.contains('on'), true, 'btn2 开启高亮');
-
-  const st4 = w.document.getElementById('stateTian4');
-  const sd4 = w.document.getElementById('stateDi4');
-  const tSpans = st4.querySelectorAll('span');
-  const dSpans = sd4.querySelectorAll('span');
-  assert.equal(tSpans.length, 2, '天盘双干丙戊拆成 2 个独立注音列');
-  assert.equal(dSpans.length, 2, '地盘寄干壬己拆成 2 个独立注音列');
-  assert.equal(tSpans[0].textContent, CHANGSHENG['丙'][CS_IDX[4]], '第1列对应天盘第1干「丙」的长生');
-  assert.equal(tSpans[1].textContent, CHANGSHENG['戊'][CS_IDX[4]], '第2列对应天盘第2干「戊」的长生');
-  assert.equal(dSpans[0].textContent, CHANGSHENG['壬'][CS_IDX[4]], '第1列对应地盘第1干「壬」的长生');
-  assert.equal(dSpans[1].textContent, CHANGSHENG['己'][CS_IDX[4]], '第2列对应寄干「己」的长生');
-  assert.notEqual(tSpans[0].style.left, tSpans[1].style.left, '两列分列中心位置不同不重叠');
-
-  // 单干一列; 容器为绝对定位悬浮、无 transform 干扰字位
-  assert.equal(w.document.getElementById('stateTian9').querySelectorAll('span').length, 1, '单干庚为 1 列');
-  assert.equal(w.document.getElementById('stateDi9').querySelectorAll('span').length, 2, '寄干辛癸为 2 列');
-  assert.ok(st4.style.position === 'absolute' && st4.style.pointerEvents === 'none', '注音层绝对定位悬浮且不拦截点击');
-  assert.ok(!st4.style.transform, '注音容器自身不带 transform(与位置计算互不干扰)');
-  assert.ok(!st4.style.bottom || st4.style.bottom === '', '注音 top 由干字位置动态计算而非写死底部百分比');
-  assert.equal(w.document.getElementById('stateTian1').querySelector('span').textContent, CHANGSHENG['癸'][CS_IDX[1]], '坎1 癸长生词查表正确');
-  assert.equal(w.document.getElementById('stateTian2').innerHTML, '', '空干宫不生成多余注音');
-  assert.ok(animCalls.length > 0 && animCalls.every((c) => /^state(Tian|Di)\d+$/.test(c.id) && !c.kf[0].transform), '开启时注音容器播放纯 opacity 柔和淡入');
-
-  // 2. 关闭长生: 全部清空并恢复初始占位样式
-  outer.showState();
-  assert.equal(w.document.getElementById('btn2').classList.contains('on'), false);
-  for (let g = 1; g <= 9; g++) {
-    if (g === 5) continue;
-    assert.equal(w.document.getElementById('stateTian' + g).innerHTML, '', '关闭后 stateTian 清空');
-    assert.equal(w.document.getElementById('stateDi' + g).innerHTML, '', '关闭后 stateDi 清空');
+  assert.equal(w.document.getElementById('btn2').classList.contains('on'), true);
+  assert.deepEqual(textCols(w.document.getElementById('stateTian4')), [expectedOne('丙', 4), expectedOne('戊', 4)], '巽4天盘双干丙戊两列注音对应辰4各自长生');
+  assert.deepEqual(textCols(w.document.getElementById('stateDi4')), [expectedOne('壬', 4), expectedOne('己', 4)], '巽4地盘壬己两列注音对应辰4各自长生(含寄干己衰)');
+  assert.deepEqual(textCols(w.document.getElementById('stateTian9')), [expectedOne('辛', 6), expectedOne('丙', 6)], '离9双干辛丙注音分列(病与旺各自不同)');
+  assert.deepEqual(textCols(w.document.getElementById('stateTian1')), ['临'], '坎1癸为单字注音「临」');
+  assert.deepEqual(textCols(w.document.getElementById('stateDi1')), ['沐'], '坎1甲沐浴规范为一字简写「沐」');
+  for (const id of ['stateTian4', 'stateDi4', 'stateTian9']) {
+    for (const col of textCols(w.document.getElementById(id))) assert.equal(Array.from(col).length, 1, `${id} 每列注音恰好 1 字`);
   }
-  assert.ok(st4.style.cssText.includes('top:25%') || st4.style.top === '25%', '关闭后 stateTian 恢复初始占位定位');
+  const st4 = w.document.getElementById('stateTian4');
+  assert.ok(st4.style.position === 'absolute' && st4.style.pointerEvents === 'none' && !st4.style.transform, '注音容器绝对定位悬浮、不拦截点击、自身无 transform');
+  assert.equal(w.document.getElementById('stateTian2').innerHTML, '', '空干宫不生成注音');
+  assert.ok(animCalls.length > 0 && animCalls.every((c) => !c.kf[0].transform), '非 reduced 开启播纯 opacity 淡入');
 
-  // 3. reduced-motion 下重新开启: 文字与分列照常完整, 零 WAAPI 动画
-  reduceOn = true;
-  animCalls.length = 0;
-  outer.showState();
-  assert.equal(st4.querySelectorAll('span').length, 2, 'reduced 下双干注音照常完整显示');
-  assert.equal(animCalls.filter((c) => /^state(Tian|Di)\d+$/.test(c.id)).length, 0, 'reduced 下零注音动画');
-  outer.showState();
+  // 2. 经典四维定支法文献例核对: 丁在巽宫地盘乙(阴->巳5)为帝旺「旺」, 地盘丙(阳->辰4)为衰「衰」; 庚在艮8地盘乙(阴->丑1)为「墓」, 地盘丙(阳->寅2)为「绝」
+  mock.gong4 = { tian: '丁', di: '乙' };
+  outer.showState(); outer.showState(); // 关再开触发重算
+  assert.deepEqual(textCols(w.document.getElementById('stateTian4')), ['旺'], '丁在巽配阴地盘乙取巳→帝旺(旺)');
+  mock.gong4 = { tian: '丁', di: '丙' };
+  outer.showState(); outer.showState();
+  assert.deepEqual(textCols(w.document.getElementById('stateTian4')), ['衰'], '丁在巽配阳地盘丙取辰→衰');
+  mock.gong8 = { tian: '庚', di: '乙' };
+  w.document.getElementById('tian8').textContent = '庚';
+  w.document.getElementById('di8').textContent = '乙';
+  outer.showState(); outer.showState();
+  assert.deepEqual(textCols(w.document.getElementById('stateTian8')), ['墓'], '庚在艮配阴地盘乙取丑→墓');
+  mock.gong8 = { tian: '庚', di: '丙' };
+  w.document.getElementById('di8').textContent = '丙';
+  outer.showState(); outer.showState();
+  assert.deepEqual(textCols(w.document.getElementById('stateTian8')), ['绝'], '庚在艮配阳地盘丙取寅→绝');
+  // core 原表未改动
+  assert.equal(CHANGSHENG['甲'][1], '死', 'CHANGSHENG 原表未动(离9甲为死)');
+  assert.equal(CHANGSHENG['甲'][0], '衰病', 'CHANGSHENG 原表巽4甲仍保留原始连气数据');
 
-  // 4. 模拟真实宫格几何: 干字紧贴宫格左边框(距内左边线仅 1.5px), 注音绝不碰左/右/上/下边框且两列互不重叠
-  reduceOn = false;
+  // 3. 真实宫格几何模拟(干字距内左边线仅 1.5px): 所有注音四向不碰框, 且逐列中心偏差 <=0.6px(精准正上方)
   const cellLeftAbs = 100, cellTopAbs = 200, cellW = 90, cellH = 88;
-  const tdEl = st4.closest('td') || st4.parentNode;
-  const opEl = st4.offsetParent || st4.parentNode; // 与产品代码 _renderCsRuby 相同的定位祖先口径
-  const origTdRect = tdEl.getBoundingClientRect;
-  const origOpRect = opEl.getBoundingClientRect;
-  const rectBox = (l, t, w, h) => ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h });
-  tdEl.getBoundingClientRect = () => rectBox(cellLeftAbs, cellTopAbs, cellW, cellH);
-  opEl.getBoundingClientRect = () => rectBox(cellLeftAbs, cellTopAbs, cellW, cellH); // 宫格 td 即定位盒(与真实布局一致)
+  const innerLeft = cellLeftAbs + 1, innerTop = cellTopAbs + 1, innerW = cellW - 2, innerH = cellH - 2;
+  const rectBox = (l, t, ww, hh) => ({ left: l, top: t, right: l + ww, bottom: t + hh, width: ww, height: hh });
   const origRangeCreate = w.document.createRange;
-  const origThRect = w.document.getElementById('tian4').getBoundingClientRect;
-  const origDhRect = w.document.getElementById('di4').getBoundingClientRect;
-
-  const mkRangeFor = (topBase) => function () {
+  const restoreFns = [];
+  function mockCellFor(g, tian, di, topT, topD) {
+    mock['gong' + g] = { tian, di };
+    const tEl = w.document.getElementById('tian' + g), dEl = w.document.getElementById('di' + g);
+    tEl.textContent = tian; dEl.textContent = di;
+    const stT = w.document.getElementById('stateTian' + g), stD = w.document.getElementById('stateDi' + g);
+    const pcT = stT.offsetParent || stT.parentNode, pcD = stD.offsetParent || stD.parentNode;
+    const tdT = stT.closest('td') || pcT, tdD = stD.closest('td') || pcD;
+    const backups = [[pcT, pcT.getBoundingClientRect], [pcD, pcD.getBoundingClientRect], [tdT, tdT.getBoundingClientRect], [tdD, tdD.getBoundingClientRect], [tEl, tEl.getBoundingClientRect], [dEl, dEl.getBoundingClientRect]];
+    backups.forEach(([el, fn]) => restoreFns.push(() => { el.getBoundingClientRect = fn; }));
+    pcT.getBoundingClientRect = () => rectBox(innerLeft, innerTop, innerW, innerH);
+    pcD.getBoundingClientRect = () => rectBox(innerLeft, innerTop, innerW, innerH);
+    tdT.getBoundingClientRect = () => rectBox(cellLeftAbs, cellTopAbs, cellW, cellH);
+    tdD.getBoundingClientRect = () => rectBox(cellLeftAbs, cellTopAbs, cellW, cellH);
+    for (const td of [tdT, tdD]) { td.style.borderLeft = '1px solid #000'; td.style.borderRight = '1px solid #000'; td.style.borderTop = '1px solid #000'; td.style.borderBottom = '1px solid #000'; }
+    tEl.getBoundingClientRect = () => rectBox(innerLeft + 1.5, topT, tian.length * 14, 20);
+    dEl.getBoundingClientRect = () => rectBox(innerLeft + 1.5, topD, di.length * 14, 20);
+  }
+  mockCellFor(4, '丙戊', '壬己', cellTopAbs + 31, cellTopAbs + 63);
+  w.document.createRange = function () {
     let sOff = 0;
+    let isDiNode = false;
     return {
-      setStart(node, off) { sOff = off; },
+      setStart(node, off) { sOff = off; isDiNode = node.parentElement && node.parentElement.id === 'di4'; },
       setEnd() {},
       getBoundingClientRect() {
-        const left = cellLeftAbs + 1.5 + (sOff >= 1 ? 14 : 0); // 干字左边缘距宫格内左边线仅 1.5px
-        return { left, top: topBase, width: 14, height: 20 };
+        const left = innerLeft + 1.5 + (sOff >= 1 ? 14 : 0);
+        const top = isDiNode ? (cellTopAbs + 63) : (cellTopAbs + 31);
+        return { left, top, width: 14, height: 20 };
       }
     };
   };
-
-  for (const [kind, topBase] of [['tian', cellTopAbs + 31], ['di', cellTopAbs + 63]]) {
-    const host = kind === 'tian' ? w.document.getElementById('tian4') : w.document.getElementById('di4');
-    host.getBoundingClientRect = () => rectBox(cellLeftAbs + 1.5, topBase, 28, 20);
-    w.document.createRange = mkRangeFor(topBase);
-    outer.resetOuterStates(); // 复位开关确保下一次 showState 为开启
-    outer.showState();
-    const stEl = w.document.getElementById((kind === 'tian' ? 'stateTian' : 'stateDi') + '4');
+  outer.resetOuterStates();
+  outer.showState();
+  for (const id of ['stateTian4', 'stateDi4']) {
+    const stEl = w.document.getElementById(id);
     const spans = Array.from(stEl.querySelectorAll('span'));
-    assert.equal(spans.length, 2, kind + ' 双干生成 2 个注音列');
-    // 统一换算到宫格内框局部坐标: anchor 在 stEl.style.left/top(相对 opEl 即宫格左上角), 子 span 中心相对 anchor 偏移 left
-    const leftB = 0, rightB = cellW, topB = 0, bottomB = cellH;
-    const boxes = spans.map(sp => {
-      const centerLocal = parseFloat(stEl.style.left) + parseFloat(sp.style.left);
-      const wNote = Array.from(sp.textContent).length * 8.5;
-      const tLocal = parseFloat(stEl.style.top);
-      return { l: centerLocal - wNote / 2, r: centerLocal + wNote / 2, t: tLocal, b: tLocal + 10.5, text: sp.textContent };
+    assert.equal(spans.length, 2, id + ' 双干两列');
+    const fsNum = parseFloat(stEl.style.fontSize) || 8.5;
+    const boxes = spans.map((sp, k) => {
+      const cL = parseFloat(stEl.style.left) + parseFloat(sp.style.left);
+      const wN = Array.from(sp.textContent).length * fsNum;
+      const tL = parseFloat(stEl.style.top);
+      return { l: cL - wN / 2, r: cL + wN / 2, t: tL, b: tL + 10.5, c: cL, expectC: 1.5 + 7 + k * 14 };
     });
     for (const b of boxes) {
-      assert.ok(b.l - leftB >= 3.4, `注音「${b.text}」左边缘离宫格左边框 >= 3.5px(实测 ${(b.l - leftB).toFixed(2)})`);
-      assert.ok(rightB - b.r >= 3.4, `注音「${b.text}」右边缘离宫格右边框 >= 3.5px(实测 ${(rightB - b.r).toFixed(2)})`);
-      assert.ok(b.t - topB >= 1.9, `注音「${b.text}」顶边离宫格上边框 >= 2px(实测 ${(b.t - topB).toFixed(2)})`);
-      assert.ok(bottomB - b.b >= 1.9, `注音「${b.text}」底边离宫格下边框 >= 2px(实测 ${(bottomB - b.b).toFixed(2)})`);
+      assert.ok(b.l >= 2.1, id + ' 左边缘离左边框 >= 2.2px');
+      assert.ok(innerW - b.r >= 2.1, id + ' 右边缘离右边框 >= 2.2px');
+      assert.ok(b.t >= 1.9 && innerH - b.b >= 1.9, id + ' 上下离边框 >= 2px');
+      assert.ok(Math.abs(b.c - b.expectC) <= 0.6, `${id} 第 ${b.text} 列贴近字正中央上方(偏差 ${Math.abs(b.c - b.expectC).toFixed(2)}px <=0.6)`);
     }
-    assert.ok(boxes[1].l - boxes[0].r >= 0.9, '两列注音词互不重叠且有净间距(实测缝 ' + (boxes[1].l - boxes[0].r).toFixed(2) + 'px)');
-    // 位置贴近性守护: 左列中心必须贴近第1干中心(1.5+7=8.5), 右列贴近第2干中心(22.5), 禁止因坐标系错误飞偏到宫格远端
-    const c0 = boxes[0].l + (boxes[0].r - boxes[0].l) / 2;
-    const c1 = boxes[1].l + (boxes[1].r - boxes[1].l) / 2;
-    assert.ok(Math.abs(c0 - 8.5) <= 6, `左列注音中心贴近第1干中心(干中心8.5, 实测注音中心${c0.toFixed(1)})`);
-    assert.ok(Math.abs(c1 - 22.5) <= 11, `右列注音中心贴近第2干中心(干中心22.5, 实测注音中心${c1.toFixed(1)})`);
-    // 再补验单干场景: 单干双字词在紧贴左边线时也不碰框
-    mock.gong4.tian = kind === 'tian' ? '丙' : mock.gong4.tian;
-    if (kind === 'tian') {
-      w.document.getElementById('tian4').getBoundingClientRect = () => rectBox(cellLeftAbs + 1.5, topBase, 14, 20);
-      outer.resetOuterStates();
-      outer.showState();
-      const stOne = w.document.getElementById('stateTian4');
-      const spOne = stOne.querySelector('span');
-      const wNote = Array.from(spOne.textContent).length * 8.5;
-      const centerLocal = parseFloat(stOne.style.left) + parseFloat(spOne.style.left);
-      assert.ok(centerLocal - wNote / 2 >= 3.4, '单干双字注音左边缘离左边框 >= 3.5px');
-      assert.ok(cellW - (centerLocal + wNote / 2) >= 3.4, '单干双字注音右边缘离右边框 >= 3.5px');
-      mock.gong4.tian = '丙戊'; // 还原
-    }
-    outer.showState();
+    assert.ok(boxes[1].l - boxes[0].r >= 4, '双干两列一字注音之间净距 >= 4px 宽敞清晰');
   }
-  tdEl.getBoundingClientRect = origTdRect;
-  opEl.getBoundingClientRect = origOpRect;
-  w.document.getElementById('tian4').getBoundingClientRect = origThRect;
-  w.document.getElementById('di4').getBoundingClientRect = origDhRect;
+  restoreFns.forEach(fn => fn());
   w.document.createRange = origRangeCreate;
   outer.resetOuterStates();
 
-  assert.equal(w.localStorage.getItem('qimen_errlog'), null, '全程零内部异常日志');
+  // 4. reduced-motion 下文字照常完整, 零动画; 关闭清空还原
+  reduceOn = true;
+  animCalls.length = 0;
+  outer.showState();
+  assert.equal(w.document.getElementById('stateTian4').textContent.length > 0, true, 'reduced 下文字照常显示');
+  assert.equal(animCalls.filter((c) => /^state(Tian|Di)\d+$/.test(c.id)).length, 0, 'reduced 下零注音动画');
+  outer.showState();
+  for (let g = 1; g <= 9; g++) {
+    if (g === 5) continue;
+    assert.equal(w.document.getElementById('stateTian' + g).innerHTML, '');
+    assert.equal(w.document.getElementById('stateDi' + g).innerHTML, '');
+  }
+  assert.ok(st4.style.top === '25%' || st4.style.cssText.includes('top:25%'), '关闭后恢复初始占位 top:25%');
+  assert.equal(w.localStorage.getItem('qimen_errlog'), null, '全程零内部异常');
 });

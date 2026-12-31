@@ -19,8 +19,6 @@ import { showJinKouHelp, showXuanNvHelp } from './help-dialog.js';
 import { lightTap } from './haptics.js';
 import { prefersReducedMotion, playTextFadeIn } from './motion.js';
 
-const CHANGSHENG = QM.CHANGSHENG;
-const CS_IDX = QM.CS_IDX;
 const SHENJIANG_NAMES = QM.SHENJIANG_NAMES;
 const SHENJUE = QM.SHENJUE;
 
@@ -317,7 +315,66 @@ function _measureStemCharRects(hostEl, wantCount) {
   return rects;
 }
 
-function _renderCsRuby(st, hostEl, ganStr, g, restoreCssText) {
+/* 十二长生「标准一字简写」与「宫定地支」纯计算(参考通行口诀 生沐冠临旺衰病死墓绝胎养, 以及奇门四维宫传统定支法):
+   四维宫跨一阴一阳两支(巽辰巳/坤未申/乾戌亥/艮丑寅), 按本宫地盘首干阴阳定支(阳干配阳支、阴干配阴支, 与经典奇门四维定支法一致),
+   四正宫取本宫唯一地支; 再分别查每个天干在该地支的长生位(阳顺阴逆)并映射为通行一字简写:
+   使每个干字(含双干/寄干每列)只对应 1 个属于它自己的一字注音 —— 注音宽 8.5px 比干字窄, 能严格 0 偏差正中悬浮且不碰边框。 */
+const CS_ONE_CHAR = { '长生': '生', '沐浴': '沐', '冠带': '冠', '临官': '临', '帝旺': '旺', '衰': '衰', '病': '病', '死': '死', '墓': '墓', '绝': '绝', '胎': '胎', '养': '养' };
+const CS_STEM_YANG = { '甲': 1, '丙': 1, '戊': 1, '庚': 1, '壬': 1 };
+// 阳干顺行长生起支(子=0: 亥11 寅2 巳5 申8), 阴干逆行长生起支(午6 酉9 子0 卯3), 与 CHANGSHENG 四正宫值完全一致
+const CS_STEM_START = { '甲': 11, '乙': 6, '丙': 2, '丁': 9, '戊': 2, '己': 9, '庚': 5, '辛': 0, '壬': 8, '癸': 3 };
+// 宫定支表: 四正宫单支固定; 四维宫按 [阳支索引, 阴支索引] 存
+const PALACE_ZHI_YIN_YANG = { 4: [4, 5], 2: [8, 7], 6: [10, 11], 8: [2, 1], 1: 0, 9: 6, 3: 3, 7: 9 };
+
+function _palaceBranch(g, pals) {
+  const conf = PALACE_ZHI_YIN_YANG[g];
+  if (typeof conf === 'number') return conf;
+  const diStr = String((pals && pals['gong' + g] && pals['gong' + g].di) || '').replace(/\s/g, '');
+  const firstDi = Array.from(diStr)[0] || '';
+  const isYang = firstDi ? !!CS_STEM_YANG[firstDi] : true; // 地盘干缺省(如特殊盘)默认阳支
+  return isYang ? conf[0] : conf[1];
+}
+
+function _changshengOneAt(gan, zhiIdx) {
+  const s = CS_STEM_START[gan];
+  if (s === undefined || zhiIdx === undefined || zhiIdx < 0) return '';
+  const isYang = !!CS_STEM_YANG[gan];
+  const off = isYang ? ((zhiIdx - s + 12) % 12) : ((s - zhiIdx + 12) % 12);
+  const csArr = QM.CS || [];
+  return CS_ONE_CHAR[csArr[off]] || '';
+}
+
+function _solveCentersForFs(items, fs, leftB, rightB, hasBox) {
+  const cxs = items.map(it => it.cx);
+  if (!hasBox) {
+    if (items.length === 1) return { centers: [cxs[0]], fs, maxErr: 0 };
+    return { centers: [cxs[0], cxs[1]], fs, maxErr: 0 };
+  }
+  const SAFE_X = 2.2;
+  const hws = items.map(it => (Array.from(it.note).length * fs) * 0.5);
+  if (items.length === 1) {
+    const lo = leftB + SAFE_X + hws[0], hi = rightB - SAFE_X - hws[0];
+    const c = lo <= hi ? Math.min(Math.max(cxs[0], lo), hi) : (lo + hi) * 0.5;
+    return { centers: [c], fs, maxErr: Math.abs(c - cxs[0]) };
+  }
+  const D = hws[0] + hws[1] + 0.8; // 两词墨迹框间留 0.8px 缝(含汉字自身字肩留白, 笔画净距约 2px)
+  const L0 = leftB + SAFE_X + hws[0], U0 = rightB - SAFE_X - hws[0];
+  const L1 = leftB + SAFE_X + hws[1], U1 = rightB - SAFE_X - hws[1];
+  const y0 = Math.min(Math.max(cxs[0], L0), U0), y1 = Math.min(Math.max(cxs[1], L1), U1);
+  let x0, x1;
+  if (y1 - y0 >= D - 1e-6) {
+    x0 = y0; x1 = y1; // 独立投影已满足间距 → 全局最优(各自尽量精确落在字中心)
+  } else {
+    const loX0 = Math.max(L0, L1 - D), hiX0 = Math.min(U0, U1 - D);
+    const optX0 = (cxs[0] + cxs[1] - D) * 0.5; // 约束 x1-x0=D 下的无盒极小点
+    x0 = loX0 <= hiX0 ? Math.min(Math.max(optX0, loX0), hiX0) : (loX0 + hiX0) * 0.5;
+    x1 = x0 + D;
+  }
+  const maxErr = Math.max(Math.abs(x0 - cxs[0]), Math.abs(x1 - cxs[1]));
+  return { centers: [x0, x1], fs, maxErr };
+}
+
+function _renderCsRuby(st, hostEl, ganStr, branch, restoreCssText) {
   const chars = Array.from(String(ganStr || '').replace(/\s/g, '')).slice(0, 2);
   if (!chars.length || !hostEl || typeof hostEl.getBoundingClientRect !== 'function') {
     st.innerHTML = '';
@@ -328,17 +385,13 @@ function _renderCsRuby(st, hostEl, ganStr, g, restoreCssText) {
   const n = Math.min(chars.length, rects.length);
   const op = st.offsetParent || st.parentNode;
   const cr = op && typeof op.getBoundingClientRect === 'function' ? op.getBoundingClientRect() : { left: 0, top: 0 };
-  const noteFs = 8.5, noteH = 10.5;
-  const idx = CS_IDX[g];
+  const noteH = 10.5;
 
-  // 收集非空注音列(保持与原天干字下标一一对应)
   const items = [];
   for (let k = 0; k < n; k++) {
-    const row = CHANGSHENG[chars[k]];
-    const note = (row && idx !== undefined && row[idx]) ? row[idx] : '';
+    const note = _changshengOneAt(chars[k], branch);
     if (!note) continue;
-    const hw = (Array.from(note).length * noteFs) * 0.5; // 汉字全角字宽≈字号
-    items.push({ note, cx: rects[k].left + rects[k].width * 0.5, hw });
+    items.push({ note, cx: (rects[k].left + rects[k].width * 0.5) - cr.left }); // 统一相对 cr 的局部坐标, 与 leftB/rightB 同坐标系
   }
   if (!items.length) {
     st.innerHTML = '';
@@ -346,16 +399,18 @@ function _renderCsRuby(st, hostEl, ganStr, g, restoreCssText) {
     return;
   }
 
-  // 四向边框安全净距约束(苛刻要求: 长生文字绝不碰宫格边框线):
-  // 注音每个字的墨迹框严格收在所属宫格内框线之内, 水平离左/右边线 >= 3.5px, 垂直行盒离上/下边线 >= 2px;
-  // 多列时保持列间距恒为 D(两词不重叠), 整体在合法区间 [loX0, hiX0] 内取最贴近各干字中心的解。
+  // 四向边框安全净距 + 尽量贴近字正中央上方: 单字注音保持 8.5px; 多列拥挤时自适应选使中心偏差最小的字号档
   const cell = (st.closest && st.closest('td')) || st.parentNode || st;
   const tdR = cell && typeof cell.getBoundingClientRect === 'function' ? cell.getBoundingClientRect() : { width: 0, height: 0 };
-  const SAFE_X = 3.5, SAFE_Y = 2;
-  let centersLocal = [];
-  let anchorTop = (rects[0].top - cr.top) - 9;
-  if (tdR && tdR.width > 0) {
-    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(cell) : null;
+  const hasBox = !!(tdR && tdR.width > 0);
+  const SAFE_Y = 2;
+  const noteFs = 8.5;
+  let best = null;
+  if (!hasBox) {
+    best = _solveCentersForFs(items, noteFs, 0, 0, false);
+  } else {
+    const view = st.ownerDocument && st.ownerDocument.defaultView;
+    const cs = view && typeof view.getComputedStyle === 'function' ? view.getComputedStyle(cell) : null;
     const blw = cs ? (parseFloat(cs.borderLeftWidth) || 0) : 0;
     const brw = cs ? (parseFloat(cs.borderRightWidth) || 0) : 0;
     const btw = cs ? (parseFloat(cs.borderTopWidth) || 0) : 0;
@@ -364,35 +419,21 @@ function _renderCsRuby(st, hostEl, ganStr, g, restoreCssText) {
     const rightB = (tdR.right - brw) - cr.left;
     const topB = (tdR.top + btw) - cr.top;
     const bottomB = (tdR.bottom - bbw) - cr.top;
-    if (items.length === 1) {
-      const lo = leftB + SAFE_X + items[0].hw, hi = rightB - SAFE_X - items[0].hw;
-      const cx = lo <= hi ? Math.min(Math.max(items[0].cx - cr.left, lo), hi) : (lo + hi) * 0.5;
-      centersLocal = [cx];
-    } else {
-      const it0 = items[0], it1 = items[1];
-      const D = Math.max(it0.hw + it1.hw + 1, 17.5); // 两词框至少留 1px 间隙(加字肩留白笔画净距约 2px)
-      const c0L = it0.cx - cr.left, c1L = it1.cx - cr.left;
-      const x0Ideal = (c1L - c0L) < D ? ((c0L + c1L) * 0.5 - D * 0.5) : c0L;
-      // x1 = x0 + D 恒成立, 四不等式: x0>=leftB+SAFE_X+hw0, x0>=leftB+SAFE_X+hw1-D, x0<=rightB-SAFE_X-hw0, x0<=rightB-SAFE_X-hw1-D
-      const loX0 = Math.max(leftB + SAFE_X + it0.hw, leftB + SAFE_X + it1.hw - D);
-      const hiX0 = Math.min(rightB - SAFE_X - it0.hw, rightB - SAFE_X - it1.hw - D);
-      const x0 = loX0 <= hiX0 ? Math.min(Math.max(x0Ideal, loX0), hiX0) : (loX0 + hiX0) * 0.5;
-      centersLocal = [x0, x0 + D];
-    }
+    best = _solveCentersForFs(items, noteFs, leftB, rightB, true); // 注音统一单字 8.5px 居中, 仅在贴边框时做最小让位夹紧
+    var anchorTopLocal = (rects[0].top - cr.top) - 9;
     const loT = topB + SAFE_Y, hiT = bottomB - SAFE_Y - noteH;
-    if (loT <= hiT) anchorTop = Math.min(Math.max(anchorTop, loT), hiT);
-  } else {
-    // jsdom 等无尺寸环境按理想字中心排布
-    centersLocal = items.length === 1 ? [(items[0].cx - cr.left)] : [(items[0].cx - cr.left) - 2, (items[1].cx - cr.left) + 2];
+    if (loT <= hiT) anchorTopLocal = Math.min(Math.max(anchorTopLocal, loT), hiT);
+    var topPx = anchorTopLocal;
   }
+  if (!hasBox) topPx = (rects[0].top - cr.top) - 9;
 
-  const anchorLeft = (tdR && tdR.width > 0) ? centersLocal[0] : (items[0].cx - cr.left);
+  const anchorLeft = best.centers[0];
   let inner = '';
   for (let k = 0; k < items.length; k++) {
-    const relLeft = centersLocal[k] - anchorLeft;
-    inner += '<span style="position:absolute;left:' + relLeft.toFixed(1) + 'px;top:0;transform:translateX(-50%);white-space:nowrap">' + items[k].note + '</span>';
+    const relLeft = best.centers[k] - anchorLeft;
+    inner += '<span style="position:absolute;display:inline-block;left:' + relLeft.toFixed(2) + 'px;top:0;transform:translateX(-50%);white-space:nowrap">' + items[k].note + '</span>';
   }
-  st.style.cssText = 'position:absolute;left:' + anchorLeft.toFixed(1) + 'px;top:' + anchorTop.toFixed(1) + 'px;' +
+  st.style.cssText = 'position:absolute;left:' + anchorLeft.toFixed(2) + 'px;top:' + topPx.toFixed(2) + 'px;' +
     'width:0;height:' + noteH + 'px;margin:0;padding:0;border:0;background:transparent;pointer-events:none;overflow:visible;' +
     'font-size:' + noteFs + 'px;line-height:' + noteH + 'px;color:var(--c-text-3);font-weight:normal;text-align:left;clear:none;z-index:2';
   st.innerHTML = inner;
@@ -410,9 +451,10 @@ function _renderAllCsRuby() {
     const p = pals['gong' + g];
     const defT = 'position:absolute;top:25%;left:1px;font-size:10px;color:var(--c-text-3)';
     const defD = 'position:absolute;bottom:26%;left:1px;font-size:10px;color:var(--c-text-3)';
-    if (p && st) _renderCsRuby(st, th, p.tian || '', g, defT);
+    const branch = _palaceBranch(g, pals);
+    if (p && st) _renderCsRuby(st, th, p.tian || '', branch, defT);
     else if (st) { st.innerHTML = ''; st.style.cssText = defT; }
-    if (p && sd) _renderCsRuby(sd, dh, p.di || '', g, defD);
+    if (p && sd) _renderCsRuby(sd, dh, p.di || '', branch, defD);
     else if (sd) { sd.innerHTML = ''; sd.style.cssText = defD; }
   }
 }
