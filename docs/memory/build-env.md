@@ -84,6 +84,7 @@
   - **AndroidX**：沿用 Cap 9 模板官方适配值（core `1.19.1`、appcompat `1.8.0` 等），不硬升可能要求更高 compileSdk 的版本。
 - **图标生成铁律（踩坑总结）**：**先删除模板自带的默认机器人 `ic_launcher*.png` 再生成**！绝不能用「旧 PNG 是否存在」判断是否生成成功（模板自带文件会导致判断恒真而跳过）。现行顺序：`convert`（CI ImageMagick 口径）→ `rsvg-convert`+PIL（本机自带）→ Python svglib，最后**回读像素尺寸断言 5 档齐全**。
 - **签名与 R8 核验**：PKCS12 的 store/key 密码一致；导出分享四配套为 `registerPlugin` 在 super 前、`FileProvider`、仅 `cache-path share/`、ProGuard 保留 `NativeSharePlugin`；用 zip 读 `classes*.dex` 断言含 `NativeSharePlugin` 与 `shareFile` 字符串验证未被 R8 裁掉。
+  - **`NativeSharePlugin` 现有两个 `@PluginMethod`**：`shareFile`（`ACTION_SEND` 系统分享 JSON 备份）与 **`openExternal`**（`ACTION_VIEW` + `CATEGORY_BROWSABLE` 在**系统默认浏览器**打开链接，不强制 chooser、只放行 `http(s)://`；关于弹窗 GitHub 链接 `#aboutRepoLink` 通过 `Capacitor.Plugins.NativeShare.openExternal` 调用，reject 时降级 `window.open('_blank')`）。
 
 ## 网页部署（GitHub Pages 与内网 nginx）
 
@@ -110,8 +111,8 @@
 
 ## 新代码语法规约与测试/对拍工具约定
 
-- **JS**：现行配置仍为 `es2020`（改造时按 AGENTS 铁律二统一切到 esbuild `target=esnext` 与 ESLint `ecmaVersion: 'latest'`），重构后新写代码直接用现代 ES 能力（见铁律二）。`||` → `??` 注意只兜 null/undefined（`NaN` 不被 `??` 接住）；领域纯函数内禁用隐式 `new Date()`。改完必须 eslint **0 errors / 0 warnings**（`npm run lint` 带 `--no-warn-ignored`）+ 快照回归。
-- **CSS**：可用 `aspect-ratio`（带 `@supports` 回退）/grid/变量/calc/clamp；新增规则优先 `:where()` 包裹降低特异性，少添 `!important`；弹窗类 `max-height` 用 `var(--vh88/--vh85/--vh70)` 变量；`:has()`/nesting 基线允许但存量不改。
+- **JS**：现行已是 **esbuild `target: 'esnext'` 与 ESLint `ecmaVersion: 'latest'`**（切换已完成，严禁回退 `es2020`），新写代码直接用现代 ES 能力（见 AGENTS 铁律二）。`||` → `??` 注意只兜 null/undefined（`NaN` 不被 `??` 接住）；领域纯函数内禁用隐式 `new Date()`。改完必须 eslint **0 errors / 0 warnings**（`npm run lint` 带 `--no-warn-ignored`）+ 快照回归。
+- **CSS**：原生 `aspect-ratio`（**禁 `@supports` 旧回退**）/grid/变量/calc/clamp/`:has()`/原生嵌套直接用现代写法；少堆冗余 `!important`；全仓动画遵守 `prefers-reduced-motion`（含 JS WAAPI 守卫测试）。
 - **入库回归与对拍工具现状**：
   - `scripts/snapshot.js` + `docs/snapshots/pan-snapshots.json`：**入库的日常回归**（快照文件结构为 `{generated, count: 27, snaps: [...]}`，27 个盘面快照：时/刻盘×9 时间点含交节跨日跨年闰年、山向×8 度数、命理×1），只读比对命令是 `node scripts/snapshot.js`（需 devDependency `jsdom`）。
     - ⚠️ **`node scripts/snapshot.js gen` 会覆盖重写入库快照文件**，只在确认算法/历法改动符合预期时才允许执行；日常回归跑无参模式（默认 `check`），切勿拿 `gen` 把回归红灯直接改成绿灯。
