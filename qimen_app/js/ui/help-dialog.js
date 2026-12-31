@@ -6,7 +6,7 @@
  */
 import { logErr } from './error-log.js';
 import { pushDismissLayer } from './dismiss-stack.js';
-import { playDialogExit } from './motion.js';
+import { playDialogExit, playSoftFadeIn } from './motion.js';
 import { JK_HELP } from './help-jk-data.js';
 import { XN_HELP } from './help-xn-data.js';
 
@@ -49,7 +49,7 @@ export function showHelpDialog(dlgId, DATA) {
       ).join('');
       toc = '<div style="margin-bottom:16px;padding:10px;background:var(--c-gray-bg);border-radius:8px">' +
         '<div style="font-size:13px;font-weight:bold;color:var(--c-gold);margin-bottom:6px">目录</div>' +
-        '<div style="line-height:2">' + links + '</div></div>';
+        '<div class="help-toc-links" style="line-height:2">' + links + '</div></div>';
     }
     const head = '<div style="text-align:center;margin-bottom:16px">'
         + '<div style="font-size:18px;font-weight:bold;color:var(--wx-jin)">' + (DATA.title || '') + '</div>'
@@ -70,6 +70,9 @@ export function showHelpDialog(dlgId, DATA) {
       playDialogExit(root, () => root.remove());
     };
     popLayer = pushDismissLayer(closeRoot, () => document.body.contains(root));
+    // 初始默认展示第 0 章, 同步点亮第一章目录高亮
+    const firstLink = root.querySelector('[data-help-bi="0"]');
+    if (firstLink) firstLink.setAttribute('data-help-on', '1');
 
     // 原生事件绑定(替代原内联 onclick 与 window._helpGo): 目录跳转 / 关闭按钮 / 遮罩关闭
     root.addEventListener('click', (e) => {
@@ -81,10 +84,14 @@ export function showHelpDialog(dlgId, DATA) {
       e.stopPropagation();
       const bi = parseInt(link.getAttribute('data-help-bi'), 10);
       if (!DATA.blocks[bi]) return;
+      // 同步目录当前章选中高亮(纯属性驱动 CSS, 不改内联颜色字符串)
+      const prevOn = root.querySelector('[data-help-on="1"]');
+      if (prevOn) prevOn.removeAttribute('data-help-on');
+      link.setAttribute('data-help-on', '1');
       const sc = root.querySelector('div[style*="overflow-y"]');
       if (DATA.lazy) {
         const box = document.getElementById(dlgId + '-body');
-        if (box) box.innerHTML = renderBlock(bi, false);
+        if (box) { box.innerHTML = renderBlock(bi, false); playSoftFadeIn(box, 6, 200); }
         if (sc) sc.scrollTop = 0;
       } else {
         const t = document.getElementById(dlgId + '-s' + bi);

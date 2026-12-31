@@ -51,6 +51,8 @@ test('金口诀帮助弹窗: lazy 初始只渲染第 1 章, 目录点击切换�
   assert.ok(body3.includes('四位所属图'), '点击目录索引 2 后渲染 blocks[2](第三章 四位所属图)');
   assert.ok(body3.includes(JK_HELP.blocks[2].rows[1]), '正文包含第三章真实条目文本');
   assert.notEqual(body1, body3, '切章后正文 HTML 已变化');
+  assert.equal(link3.getAttribute('data-help-on'), '1', '点击的目录项标记为当前章高亮');
+  assert.equal(dlg.querySelectorAll('[data-help-on="1"]').length, 1, '目录中最多只有一个高亮章项');
 
   // 关闭按钮移除
   dlg.querySelector('[data-help-close]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));

@@ -1313,6 +1313,40 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 #sheetCancelBtn{ border-radius:10px !important; background-color:var(--c-gray-bg); transition:transform .14s ease; }
 #sheetCancelBtn:active{ transform:scale(0.97); }
 
+/* 现代悬停媒体查询(hover:hover + pointer:fine): 鼠标悬停呈玉青微光替代旧灰底, 触屏点击不残留 hover 底色; 三宫标记宫与选中胶囊不受 hover 覆盖 */
+#panWrap table#pan td[id^="gong"]:hover{ background-color:var(--c-bg); }
+#topBar label:not(:has(input[type=radio]:checked)):hover{ background:rgba(255,255,255,0.58); }
+@media (hover: hover) and (pointer: fine){
+  #panWrap table#pan td[id^="gong"]:not(.xh-base):not(.xh-xian):not(.xh-hou):hover{
+    background-color:color-mix(in srgb, var(--c-theme) 10%, var(--c-bg));
+  }
+  #panWrap .ly-cell:hover{ background-color:color-mix(in srgb, var(--c-theme) 10%, var(--c-bg)); }
+  #topBar label:not(:has(input[type=radio]:checked)):hover{
+    background:rgba(255, 255, 255, 0.88);
+    box-shadow:inset 0 0 0 1px rgba(13,194,179,0.28);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-color-scheme: dark){
+  #topBar label:not(:has(input[type=radio]:checked)):hover{ background:rgba(30, 48, 66, 0.88); }
+}
+
+/* 帮助弹窗目录卡片融玉牌色与当前章高亮 */
+[id$="HelpDlg"] div[style*="background:var(--c-gray-bg)"]{
+  background:color-mix(in srgb, var(--c-theme) 6%, var(--c-bg)) !important;
+  border:1px solid color-mix(in srgb, var(--c-theme) 16%, transparent);
+  border-radius:12px !important;
+}
+[id$="HelpDlg"] [data-help-bi]{
+  transition:background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+[id$="HelpDlg"] [data-help-on="1"]{
+  border-color:var(--c-theme) !important;
+  background-color:color-mix(in srgb, var(--c-theme) 14%, var(--c-bg)) !important;
+  color:var(--c-theme) !important;
+  font-weight:600;
+  box-shadow:0 2px 8px rgba(13,194,179,0.14);
+}
+
 /* 专题盘(穿壬)与副盘(移星换斗/向角度选局)及面板输入框一致性协调 */
 /* 穿壬九宫外层为 .cr-grid-wrap: 补主盘同款青金细铜框(不覆盖穿壬宫格自身背景, 保留可能的标记底色) */
 #panWrap .cr-grid-wrap table#pan{
