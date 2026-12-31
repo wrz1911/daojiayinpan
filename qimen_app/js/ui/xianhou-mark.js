@@ -145,6 +145,7 @@ function onGongShortPress(g) {
   _lpInstalled = true;
   let timer = null, suppressTimer = null;
   let suppressClick = false;   // 长按成立后压制随之而来的 click(触屏松手时浏览器仍可能派发)
+  let suppressGongId = '';     // 仅压制落在同一个被长按宫格上的合成 click, 不误伤其他按钮
   const findGong = e => {
     const el = (e.target && e.target.closest) ? e.target.closest('[id^="gong"]') : null;
     if (!el || !/^gong\d+$/.test(el.id)) return null;
@@ -165,9 +166,10 @@ function onGongShortPress(g) {
     timer = setTimeout(() => {
       timer = null;
       suppressClick = true;
+      suppressGongId = el.id;
       // 兜底: 万一 click 没派发(被系统手势吃掉), 1.5 秒后自动失效, 免得多拦一次真短按
       clearTimeout(suppressTimer);
-      suppressTimer = setTimeout(() => { suppressClick = false; }, 1500);
+      suppressTimer = setTimeout(() => { suppressClick = false; suppressGongId = ''; }, 1500);
       if (isExplain) {
         showPalace(gn);              // 时/刻/山向/命理 → 宫位解释(共用同一套)
       } else {
@@ -176,9 +178,15 @@ function onGongShortPress(g) {
     }, 550);
   };
   const end = () => { clearTimeout(timer); timer = null; };
-  // 捕获阶段拦掉长按后的 click, 免得"长按"顺手把短按的行为也做了
+  // 捕获阶段只拦掉落在同一宫格上的长按后合成 click, 免得"长按"顺手触发该宫短按;
+  // 其它按钮/弹窗关闭/底栏的真实点击绝不吞掉(与 ui/step-repeat 同一交互规范)。
   document.addEventListener('click', e => {
-    if (suppressClick) { suppressClick = false; e.stopPropagation(); e.preventDefault(); }
+    if (!suppressClick) return;
+    const gEl = (e.target && e.target.closest) ? e.target.closest('[id^="gong"]') : null;
+    if (gEl && gEl.id === suppressGongId) {
+      suppressClick = false; suppressGongId = '';
+      e.stopPropagation(); e.preventDefault();
+    }
   }, true);
   document.addEventListener('touchstart', begin, { passive: true });
   document.addEventListener('touchend', end);

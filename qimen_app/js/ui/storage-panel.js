@@ -14,6 +14,7 @@ import { pushDismissLayer } from './dismiss-stack.js';
 import { playSoftFadeIn } from './motion.js';
 import { showToast } from './toast.js';
 import { lightTap } from './haptics.js';
+import { sanitizeImportedRecords } from './import-guard.js';
 
 // 历史抽屉内的筛选标签状态(仅影响抽屉显示, 与「当前盘保存 mode」完全隔离):
 // 原实现直接改写宿主 _saveMode, 导致在抽屉点「全部/刻盘」筛选后保存记录 mode 被污染为空或错值、回放切错盘型。
@@ -47,6 +48,7 @@ export function createStoragePanel(deps) {
     getSaveMode, getXju, setXju, getMlVals, setMlVals,
     getXpRecord, restoreXp, getNongliFull, getPalaces, getShenAbbr,
     renderBottomBar, bindActionButtons, fixAlign,
+    syncReplayState,
     mingliChart, renderMingli, renderMingliInputs, mingliYun, mingliFixLayout, setMingliData,
   } = deps;
 
@@ -381,6 +383,7 @@ function loadSaved(i) {
        这里按记录的 params 重算并把 DOM 一并重绘, 让两者同源。
        老记录可能没有 gender/name(乃至没有完整时间) → 从存档 html 里的
        id="name"/id="gender" 回读, 再退回当前面板值/默认值; 任何异常都不外抛。 */
+    let replayMlData = null;
     if (r.mode === 'mingli') {
       try {
         const { Y, M, D, hr, mn } = getTime(); // 此处已在 restoreTime(p) 之后, 取回最新时间
@@ -399,6 +402,7 @@ function loadSaved(i) {
           name: p.name || hp.name || (getMlVals() && getMlVals().name) || ''
         };
         let d2 = mingliChart({ ...mp, nowYear: new Date().getFullYear() });
+        replayMlData = d2;
         setMingliData(d2);
         setMlVals({name: mp.name, gender: mp.gender});
         let mbox = document.getElementById('mlInputs');
@@ -431,6 +435,8 @@ function loadSaved(i) {
     if (r.mode === 'xin' && r._xpData) {
       restoreXp(r);
     }
+    // 同步共享 panState 与外圈缓存到本张回放盘(非命理严格保留 r.html 视觉不动, 详见 ui/replay-sync.js)
+    if (typeof syncReplayState === 'function') syncReplayState(r, replayMlData);
     renderBottomBar();
     bindActionButtons();
     setTimeout(fixAlign, 50);
@@ -508,19 +514,11 @@ function _importJSON() {
       try {
         let d = JSON.parse(reader.result);
         if (!Array.isArray(d)) throw new Error('格式错误');
-        /* 备份文件是设计成可以互相分享的, 导入内容因此不可信:
-           html 字段会被整段回填进 innerHTML, 夹带 <script>/onerror 即可执行脚本。
-           这里按白名单字段 + 长度做校验, 并丢弃夹带脚本的记录。 */
-        d = d.filter(r => r && typeof r === 'object' && !Array.isArray(r));
-        d.forEach(r => {
-          if (typeof r.title === 'string') r.title = r.title.slice(0, 80);
-          ['mode', 'time', 'date'].forEach(k => { if (typeof r[k] !== 'string') r[k] = ''; });
-          if (typeof r.html === 'string') {
-            if (r.html.length > 600000) r.html = '';
-            else if (/<\s*script|onerror\s*=|onload\s*=|javascript:/i.test(r.html)) r.html = '';
-          }
-          if (r.params && typeof r.params !== 'object') r.params = null;
-        });
+        /* 备份文件可互相分享属不可信输入: 交给 import-guard 做 DOM 级清洗与参数白名单重建,
+           无 HTML 的坏记录直接丢弃(不再置空后塞进库存白屏记录)。 */
+        const totalIn = d.length;
+        d = sanitizeImportedRecords(d);
+        if (!d.length) { alert('导入失败: 文件中没有可识别的有效排盘记录'); return; }
         let existing = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
         let merged = d.concat(existing);
         if (merged.length > 200) merged = merged.slice(0, 200);
@@ -528,7 +526,8 @@ function _importJSON() {
         _syncToFile();
         renderBottomBar();
         showSavedList();
-        showToast('已导入 ' + d.length + ' 条排盘记录');
+        const dropped = totalIn - d.length;
+        showToast('已导入 ' + d.length + ' 条排盘记录' + (dropped > 0 ? ' (已过滤 ' + dropped + ' 条无效记录)' : ''));
       } catch(e) { alert('导入失败: '+e.message); }
     };
     reader.readAsText(file);

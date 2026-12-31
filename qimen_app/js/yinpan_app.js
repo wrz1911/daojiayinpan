@@ -32,6 +32,7 @@ import { chuanRenChart as _chuanRenChart } from './core/chuanren-engine.js';
 import { mingliChart as _mingliChartCore } from './core/mingli-engine.js';
 import { recalcPalaceMarks as _recalcPalaceMarks } from './core/palace-rules.js';
 import { buildPaipanGrid, colorSpan, wxSpan, anGanColor, initGridViewMaps } from './ui/grid-view.js';
+import { createReplaySync } from './ui/replay-sync.js';
 
 // ============ DOM初始化: 填充年月日时分下拉选择器 ============
 let selY = document.getElementById('selYear');
@@ -241,9 +242,8 @@ function doPan() {
           if (bgResult) _outerRing.setQrData(bgResult); // 缓存结构化数据供tianmenDihu复用
 	          clearXinpan();
 	          return;
-	        }
-	      
-	        
+        }
+
           if (panType === 5) { doChuanRen(); return; }
           if (panType === 6) { doMingli(); return; }
         
@@ -256,7 +256,6 @@ function doPan() {
   // 自选局: 读取selZxj下拉值, 构建customJu参数
   let zxjIdx = parseInt(selZxj.value) || 0;
   let zxjus = zxjIdx > 0;
-
 
   // 调用纯数据排盘引擎 qimenChart → 直接消费结构化结果(不再生成/反抠 HTML)
   try {
@@ -526,6 +525,7 @@ const _storagePanel = createStoragePanel({
   },
   getSaveMode: () => _saveMode,
   getXju, setXju,
+  syncReplayState: createReplaySync({ getTime: () => ({ Y, M, D, hr, mn }), getPanType: () => panType, renderPan, getXpRecord, shenFull: SHEN, xingFull: XING, menFull: MEN }),
   getMlVals: () => _mlVals,
   setMlVals: (v) => { _mlVals = v; },
   getXpRecord, restoreXp,

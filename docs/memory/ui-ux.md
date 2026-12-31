@@ -28,6 +28,9 @@
 - **四柱竖排**：时/刻/心/命理/穿壬的四柱（五柱）干支竖排（`<br>` 分隔）并加大字号，统一挂专属 class **`sizhu-v`**（CSS 选择器 `#panHead #headTable .sizhu-v` 控制字号）。**山向例外**：山向的「干支」行虽也用 `sizhu` class，但它是单柱横排，**不加 `sizhu-v`**。用专属 class 而非全局变量就是为了精确排除山向。
 - **日期行与月将**：日期行显示公历时间与精简农历 + 月将，形如 `日期 | 2026-09-22 23:31:00 八月十三【月将巳】`（农历去「年份/括号/末尾日」）。完整农历（含「日」）收口在 `ui/pan-state.js` 的 `nongliFull` 字段（`panState().nongliFull`），**不再双写 `window._nongliFull`**。
   - `_doSave`（在 `ui/storage-panel.js`）通过 `deps.getNongliFull()`（宿主注入 `() => panState().nongliFull`）拼接 `params` 里的 `year/month/day/hour/minute` 生成时间串，**不要读 DOM `innerText`**（DOM 文案调整不会污染存档格式）。
+  - **历史筛选与保存 `mode` 隔离**：`_saveMode` 只由主文件 `setPanType` 写入（存 `mode` 与底栏计数读取它），抽屉内筛选状态为 `storage-panel.js` 私有 `_historyFilter`（打开抽屉时初始化为当前盘 `mode`，筛选胶囊含「命理」，不再污染存档 `mode`）。
+  - **存档回放状态同源（`ui/replay-sync.js`）**：`loadSaved` 贴入 `r.html` 或重绘命理盘后，调用主文件注入的 `syncReplayState`——时/刻盘按恢复时间经 `qimenChart` 重算纯数据写入 `panState` 与外圈 `_qrData`（自选局从 `r.html` 还原 `customJu`；**返回值 HTML 丢弃，屏幕保持 `r.html` 原快照视觉不动**）；山向/心盘/命理也同步各自的 `palaces`/`kongGongs` 等共享字段，杜绝回放后点外圈天门地户/神将或长按宫解释读到上一张盘。
+  - **备份导入白名单与清洗（`ui/import-guard.js`）**：`_importJSON` 对分享备份（不可信输入）执行 DOM 级清洗（移除 `script/iframe/object/embed/base/link/meta` 与所有 `on*` 属性、`javascript:`/`vbscript:` 链接，含实体解码后的绕过）+ `params`/`_xp*` 白名单重建（剥 HTML 特殊字符/整标签，`mode` 与 `params.panType` 强制自洽），**空 HTML 坏记录直接丢弃**，Toast 如实报告有效导入条数与过滤条数。测试：`test/ui-replay-import.test.mjs`。
 - **局数行与自选局**：节气与局数合并在一行（`节气区间 + [自选] + 阴遁X局`）。自选局控件位于时间行 `#timeRow` 内的 **`#zxjSpan`**，**仅时盘(1)/刻盘(2)显示**，心盘(3)/山向(4)/穿壬(5)/命理(6)隐藏（心盘是自定义局，本就不该有自选局）。
   - 旧的空容器 `#zxjRow` 已删除；`setPanType` 的显隐逻辑**直接对 `#zxjSpan` 判断**（不能包在 `if(zxjRow)` 里，否则 `zxjRow` 为 null 导致整块死代码、切回时盘自选局不恢复）。
 - **宫格九宫结构**：
@@ -65,7 +68,7 @@
   - 高亮本宫 + 先天宫 + 后天宫（各带「本/先/后」角标）并在**盘面下方**（插在 `#panWrap` 之后、`#mainDIV` 玉牌内）插入 `#xhBar` 玉牌说明卡（卦名/五行/盘面符号/关键词/卦意首句/角色与读法）。数据映射 `XIANTIAN_GONG` / `HOUTIAN_GONG` / `GONG_GUA`。
   - 副盘复用同一批 `gong` id 且渲染在 `#panWrap > #yixinghuandouDIV` 内，取宫格必须经 `_findMainGong()` 排除副盘；角标绝对定位需 td `position:relative`；高亮用 `box-shadow: inset 0 0 0 3px` 不撑表格布局。
   - 重排盘后标记自动消失（以 DOM 为准判断）；本宫/先天宫空亡有动态提示文案。
-  - 宫格生成时**不写内联 `onclick`**，也不导出 `window.onGongShortPress`；统一由 `ui/grid-events.js`（配合 `xianhou-mark.js` 的交互规则）在文档级事件委托中分发短按/长按并拦截长按后的合成 click，副盘（`#yixinghuandouDIV`/`#xiangjuDIV` 等）按容器排除。
+  - 宫格生成时**不写内联 `onclick`**，也不导出 `window.onGongShortPress`；统一由 `ui/grid-events.js`（配合 `xianhou-mark.js` 的交互规则）在文档级事件委托中分发短按/长按，捕获阶段只拦截落在同一宫格上的长按后合成 click（不误吞随后点击其他按钮/弹窗关闭按钮的 click，与 `ui/step-repeat` 同规范），副盘（`#yixinghuandouDIV`/`#xiangjuDIV` 等）按容器排除。
 - **玄女16诀在心盘**：心盘 `#btnTable3` 按钮顺序为 `btnXuanNv` → `btnJinKou`（地八神/人八神不加心盘）。`outer-ring.js` 中玄女16诀通过内部 `_shiZhi()`/`_isYin()`（转调 `deps.getShiZhi` / `deps.getIsYin` 读取器，最终读自 `ui/pan-state.js` 的 `shiZhi`/`isYin`）取值，**不再读 `window._shiZhi`/`window._isYin`**——**给新盘型接入外圈功能时，先确认目标盘型排盘路径已通过 `setPanState` 写入对应的 `shiZhi`/`isYin`**。
 - **穿壬外圈阴干移入（`doChuanRen`）**：渲染后 RAF 把外圈 `yinGan` 移入宫格 `topRow`，**逻辑必须幂等**（移入后清空原 `yg.textContent` + 移入前移除 `.cr-anGan` 标记 span），否则重复执行显示两次。
 - **其它现行 UI 事实**：
