@@ -27,7 +27,7 @@ jobs:
         \ -keypass \"$NEW_KS_PW\" -file /tmp/test.csr\necho \"storePassword 与 keyPassword\
         \ 新密码私钥签名验证通过\"\necho \"== 3. 强制核对证书 SHA-256 指纹 ==\"\nFP=$(keytool -list -v\
         \ -keystore /tmp/ks.p12 -storepass \"$NEW_KS_PW\" | grep -iE \"SHA-?256:\"\
-        \ | head -1 | sed 's/.*:[[:space:]]*//' | tr -d ' :' | tr 'A-F' 'a-f')\necho\
+        \ | head -1 | sed -E 's/^[^:]*:[[:space:]]*//' | tr -d ' :' | tr 'A-F' 'a-f')\necho\
         \ \"当前证书 SHA-256: $FP\"\nif [ \"$FP\" != \"$EXPECTED\" ]; then echo \"::error::证书指纹变化,\
         \ 中止\"; exit 1; fi\necho \"== 4. 打包并用 GPG AES256 加密 ==\"\nmkdir -p /tmp/outpkg\n\
         cp /tmp/ks.p12 /tmp/outpkg/qimen-release.keystore\nprintf '%s\\n' \"daojiayinpan\
