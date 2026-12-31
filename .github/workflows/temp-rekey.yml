@@ -1,0 +1,72 @@
+name: Temp Keystore Rekey (dispatch only)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rekey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Rekey keystore in memory/temp and GPG-encrypt package
+        env:
+          OLD_KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          OLD_KS_PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          NEW_KS_PW: ${{ secrets.TEMP_REKEY_NEW_PW }}
+          GPG_PW: ${{ secrets.TEMP_REKEY_GPG_PW }}
+        run: |
+          set -euo pipefail
+          umask 077
+          EXPECTED="5376ae5f026f504654380feeee5f4d656536ee6f27a359d74acd0e9d8bfae8a9"
+
+          printf '%s' "$OLD_KS_B64" | base64 -d > /tmp/ks.p12
+          printf '%s' "$GPG_PW" > /tmp/gpgpw.txt
+
+          echo "== 1. keytool -storepasswd 改 store 密码 =="
+          keytool -storepasswd -keystore /tmp/ks.p12 -storepass "$OLD_KS_PW" -new "$NEW_KS_PW"
+
+          echo "== 2. 确保 keyPassword 与 storePassword 一致 =="
+          if ! keytool -certreq -alias qimen -keystore /tmp/ks.p12 -storepass "$NEW_KS_PW" -keypass "$NEW_KS_PW" -file /tmp/test.csr 2>/dev/null; then
+            echo "keyPassword 未随 storePassword 变更, 执行 -keypasswd 同步"
+            keytool -keypasswd -alias qimen -keystore /tmp/ks.p12 -storepass "$NEW_KS_PW" -keypass "$OLD_KS_PW" -new "$NEW_KS_PW"
+          fi
+          # 再次用同一密码做 certreq (实际用私钥签名) 确认两者都能用新密码
+          keytool -certreq -alias qimen -keystore /tmp/ks.p12 -storepass "$NEW_KS_PW" -keypass "$NEW_KS_PW" -file /tmp/test.csr
+          echo "storePassword 与 keyPassword 新密码私钥签名验证通过"
+
+          echo "== 3. 强制核对证书 SHA-256 指纹 =="
+          FP=$(keytool -list -v -keystore /tmp/ks.p12 -storepass "$NEW_KS_PW" | grep -iE "SHA-?256:" | head -1 | sed 's/.*:[[:space:]]*//' | tr -d ' :' | tr 'A-F' 'a-f')
+          echo "当前证书 SHA-256: $FP"
+          if [ "$FP" != "$EXPECTED" ]; then
+            echo "::error::证书指纹变化! 预期 $EXPECTED 实际 $FP, 中止"
+            exit 1
+          fi
+
+          echo "== 4. 打包并用 GPG AES256 加密(明文绝不进日志/artifact) =="
+          mkdir -p /tmp/outpkg
+          cp /tmp/ks.p12 /tmp/outpkg/qimen-release.keystore
+          cat > /tmp/outpkg/password.txt <<TXTEOF
+daojiayinpan Android Release 签名材料
+生成时间(UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+文件: qimen-release.keystore (PKCS12)
+别名 alias: qimen
+storePassword = $NEW_KS_PW
+keyPassword   = $NEW_KS_PW
+
+证书 SHA-256: $EXPECTED (与原正式签名完全一致)
+TXTEOF
+          tar -czf /tmp/ks-new.tar.gz -C /tmp/outpkg qimen-release.keystore password.txt
+          gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase-file /tmp/gpgpw.txt -o "$GITHUB_WORKSPACE/keystore-rekey.tar.gz.asc" /tmp/ks-new.tar.gz
+          rm -f /tmp/ks.p12 /tmp/ks-new.tar.gz /tmp/gpgpw.txt
+          rm -rf /tmp/outpkg
+          echo "加密包生成完成, 大小: $(stat -c%s "$GITHUB_WORKSPACE/keystore-rekey.tar.gz.asc") 字节"
+
+      - name: Upload encrypted artifact (1 day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: keystore-rekey
+          path: keystore-rekey.tar.gz.asc
+          retention-days: 1
