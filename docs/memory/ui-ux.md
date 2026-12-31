@@ -22,6 +22,7 @@
 
 ## 信息表与宫格布局（现行规范）
 
+- **顶栏 6 盘型胶囊分布（手机分散、宽屏不动）**：原文件后部 `#topBar` 统一写了 `gap:3px; justify-content:center`，使手机上 6 个盘型胶囊挤成中间一小团（用户反馈「挤在一起显得太小气」）。现限定 **`@media (max-width:1099px)`**（单栏/手机宽度）改为 `justify-content:space-between !important`、左右各留 `12px` 边距、胶囊左右内边距 `11px`（`<=360px` 窄屏降为边距 `8px`/内边距 `8px`/字号 `12px` 自适应）：6 胶囊在手机屏内均匀分散铺满整行（412px 宽下间隙实测均约 `20.5px`）；**电脑宽屏（`>=1100px`）保持原有 `justify-content:center` 聚拢规则完全不动**。
 - **字号与行高基础**：
   - Android WebView 字体缩放由 `MainActivity.java` 中 `setTextZoom(100)` 固定（CI / `build-android.sh` 模板写入），不随系统 `font_scale` 放大。
   - 标头/小字行使用独立行高变量 `--pan-lh-xs`；相关规则须带 `!important` 覆盖 `#panHead #headTable td` 的统一行高规则。

@@ -1630,6 +1630,17 @@ select:focus-visible, input:focus-visible, button:focus-visible,
   box-shadow:none !important;
 }
 
+/* 手机端顶栏 6 盘型胶囊均匀分散铺开(用户反馈「不要挤在一起显得太小气」):
+   限定单栏/手机宽度(<1100px)两端对齐铺满整行、左右留 12px 边距, 屏幕越宽间隙自然越大; 桌面宽屏(>=1100px)完全不动 */
+@media (max-width: 1099px){
+  #topBar{ justify-content:space-between !important; gap:4px !important; padding-left:12px !important; padding-right:12px !important; }
+  #topBar label{ padding-left:11px !important; padding-right:11px !important; font-size:12.5px !important; }
+}
+@media (max-width:360px){
+  #topBar{ padding-left:8px !important; padding-right:8px !important; }
+  #topBar label{ padding-left:8px !important; padding-right:8px !important; font-size:12px !important; }
+}
+
 /* 11. 减少动态效果无障碍降级 */
 @media (prefers-reduced-motion: reduce){
   ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(pan-type-pill),
