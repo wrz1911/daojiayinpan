@@ -87,15 +87,21 @@ jobs:
           HTMLEOF
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Tauri build
-        run: npx tauri build --bundles dmg
+      - name: Tauri build (.app only, no dmg)
+        run: npx tauri build --bundles app
+      - name: Zip macOS app into a plain zip archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)"
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then echo "::error::未找到 .app bundle"; exit 1; fi
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" src-tauri/target/release/bundle/macos/yinpan_macos.zip
+          ls -lh src-tauri/target/release/bundle/macos/yinpan_macos.zip
       - name: Upload macOS
         uses: actions/upload-artifact@v7
         with:
           name: macos-pkg
-          path: |
-            src-tauri/target/release/bundle/dmg/*.dmg
-            src-tauri/target/release/bundle/macos/*.app
+          path: src-tauri/target/release/bundle/macos/yinpan_macos.zip
 
   linux:
     runs-on: ubuntu-26.04
@@ -229,17 +235,17 @@ jobs:
           set -euo pipefail
           VER="${GITHUB_REF_NAME#v}"
           # 兼容下载到根目录或任意子目录; 先把嵌套目录中的目标产物移到当前目录根
-          find . -mindepth 2 -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.dmg' -o -name '*.exe' -o -name '*.dll' -o -name '*.apk' \) -exec mv -f {} . \; || true
+          find . -mindepth 2 -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.zip' -o -name '*.exe' -o -name '*.dll' -o -name '*.apk' \) -exec mv -f {} . \; || true
           for f in *.deb;  do [ -e "$f" ] && [ "$f" != "yinpan_${VER}_linux_amd64.deb" ] && mv -f "$f" "yinpan_${VER}_linux_amd64.deb" || true; done
           for f in *.rpm;  do [ -e "$f" ] && [ "$f" != "yinpan_${VER}_linux_x86_64.rpm" ] && mv -f "$f" "yinpan_${VER}_linux_x86_64.rpm" || true; done
           for f in *.AppImage; do [ -e "$f" ] && [ "$f" != "yinpan_${VER}_linux_x86_64.AppImage" ] && mv -f "$f" "yinpan_${VER}_linux_x86_64.AppImage" || true; done
-          for f in *.dmg;  do [ -e "$f" ] && [ "$f" != "yinpan_${VER}_macos.dmg" ] && mv -f "$f" "yinpan_${VER}_macos.dmg" || true; done
+          for f in *.zip;  do [ -e "$f" ] && [ "$f" != "yinpan_${VER}_macos.zip" ] && mv -f "$f" "yinpan_${VER}_macos.zip" || true; done
           for f in *.exe;  do [ -e "$f" ] && [ "$f" != "yinpan_${VER}_windows.exe" ] && mv -f "$f" "yinpan_${VER}_windows.exe" || true; done
           for f in *.dll;  do [ -e "$f" ] && [ "$f" != "WebView2Loader.dll" ] && mv -f "$f" "WebView2Loader.dll" || true; done
           for f in *.apk;  do [ -e "$f" ] && [ "$f" != "yinpan_${VER}_android.apk" ] && mv -f "$f" "yinpan_${VER}_android.apk" || true; done
           ls -la yinpan_* 2>/dev/null || true
           # 核心平台产物存在性断言(AppImage 允许失败故不强校验), 防漏包静默发布
-          for pattern in "yinpan_${VER}_linux_amd64.deb" "yinpan_${VER}_linux_x86_64.rpm" "yinpan_${VER}_macos.dmg" "yinpan_${VER}_windows.exe" "yinpan_${VER}_android.apk"; do
+          for pattern in "yinpan_${VER}_linux_amd64.deb" "yinpan_${VER}_linux_x86_64.rpm" "yinpan_${VER}_macos.zip" "yinpan_${VER}_windows.exe" "yinpan_${VER}_android.apk"; do
             [ -s "$pattern" ] || { echo "::error::缺少产物 $pattern"; exit 1; }
           done
       - name: Create Release
@@ -250,7 +256,7 @@ jobs:
             yinpan_*.deb
             yinpan_*.rpm
             yinpan_*.AppImage
-            yinpan_*.dmg
+            yinpan_*.zip
             yinpan_*.exe
             yinpan_*.apk
             WebView2Loader.dll
