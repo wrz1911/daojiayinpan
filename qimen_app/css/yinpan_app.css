@@ -1176,19 +1176,20 @@ body > div:has(div[id^="palace_tab_"][id$="_tabs"]){
   #aboutDlg, #jkHelpDlg, #xnHelpDlg, #xpOverlay, #xpJuSelect,
   body > div:has(div[id^="palace_tab_"][id$="_tabs"]){ background-color:rgba(3, 12, 22, 0.58) !important; }
 }
-/* 内容不滚动的卡片允许 overflow:hidden 裁切顶部光带 */
+/* 动效性能优化: 模糊只放在全屏静止遮罩(位图缓存一次)上, 做 scale/translate 入场退场动画的卡片不再叠加 backdrop-filter
+   (否则动画每帧都会重算一次全卡区域高斯模糊导致掉帧), 改用 95% 高纯度玉底, 动画纯合成 60fps 且文字更清晰 */
 #aboutDlg > div, #jkHelpDlg > div, #xnHelpDlg > div, #xpJuSelect > div{
   position:relative; overflow:hidden;
-  background:color-mix(in srgb, var(--c-bg) 88%, transparent) !important;
-  backdrop-filter:blur(22px) saturate(1.35); -webkit-backdrop-filter:blur(22px) saturate(1.35);
+  background:color-mix(in srgb, var(--c-bg) 95%, transparent) !important;
+  backdrop-filter:none; -webkit-backdrop-filter:none;
   border-radius:16px !important;
   box-shadow:0 24px 64px rgba(0,0,0,0.24), 0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, transparent), 0 0 32px rgba(13,194,179,0.14) !important;
 }
 /* 需要内部纵向滚动的卡片(#xpEditorCard 与宫详情卡)保持原 overflow-y:auto, 绝不写 overflow:hidden */
 #xpEditorCard, body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   position:relative;
-  background:color-mix(in srgb, var(--c-bg) 90%, transparent) !important;
-  backdrop-filter:blur(22px) saturate(1.35); -webkit-backdrop-filter:blur(22px) saturate(1.35);
+  background:color-mix(in srgb, var(--c-bg) 95%, transparent) !important;
+  backdrop-filter:none; -webkit-backdrop-filter:none;
   border-radius:16px !important;
   box-shadow:0 24px 64px rgba(0,0,0,0.24), 0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, transparent) !important;
 }
@@ -1204,14 +1205,15 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   animation:ui-pop-fade 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 底部抽屉(排盘历史): 保留原 transform 滑入滑出, 叠加玻璃质感与顶部青金光感 */
+/* 底部抽屉(排盘历史): 去掉大区域滑动时的 backdrop-filter 重模糊开销(改用 97% 玉底), 保留顺滑减速曲线与顶部青金线 */
 #bottomSheet{
-  background:color-mix(in srgb, var(--c-bg) 94%, transparent) !important;
-  backdrop-filter:blur(20px) saturate(1.3); -webkit-backdrop-filter:blur(20px) saturate(1.3);
+  background:color-mix(in srgb, var(--c-bg) 97%, transparent) !important;
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+  transition:transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) !important;
   box-shadow:0 -14px 48px rgba(0,0,0,0.20), 0 -1px 0 rgba(13,194,179,0.45), 0 0 0 1px color-mix(in srgb, var(--c-theme) 22%, rgba(222,173,104,0.3));
 }
 #sheetOverlay{
-  backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  backdrop-filter:none; -webkit-backdrop-filter:none;
 }
 
 /* 专题盘(穿壬)与副盘(移星换斗/向角度选局)及面板输入框一致性协调 */

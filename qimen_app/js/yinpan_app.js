@@ -24,6 +24,7 @@ import { setSessionTime } from './ui/session-time.js';
 import { withViewTransition } from './ui/motion.js';
 import { initCompassBg } from './ui/compass-bg.js';
 import { playGridEntrance, playZhiFuAura, installRippleFx } from './ui/pan-anim.js';
+import { installHapticFeedback } from './ui/haptics.js';
 import { panState, setPanState } from './ui/pan-state.js';
 import { shanxiangChart as _shanxiangChart } from './core/shanxiang-engine.js';
 import { chuanRenChart as _chuanRenChart } from './core/chuanren-engine.js';
@@ -982,6 +983,7 @@ createGongInteraction({
 }).install();
 initCompassBg();
 installRippleFx();
+installHapticFeedback();
 
 // 调试与测试脚本入口统一收口到铁律允许的唯一调试对象 window.__debug(不污染零散 window 属性)
 if (window.__debug) Object.assign(window.__debug, {

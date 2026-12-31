@@ -267,3 +267,48 @@ test('motion: playDialogExit 无 animate 同步移除、WAAPI 完成后移除、
     if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
   }
 });
+
+test('haptics: isHapticTriggerTarget 与 installHapticFeedback 仅在真实可信指针按下主按钮时触发 10ms 震动', async () => {
+  const { isHapticTriggerTarget, installHapticFeedback } = await import('../qimen_app/js/ui/haptics.js');
+  const dom = new JSDOM('<div id="topBar"><label><input type="radio">时盘</label></div><div class="btn" id="b1">移星换斗</div><div id="yixinghuandouDIV"><div class="btn" id="subBtn">副盘按钮</div></div><select id="sel"></select><div id="plain">普通文字</div>', { url: 'http://localhost/' });
+  const doc = dom.window.document;
+  assert.equal(isHapticTriggerTarget(doc.querySelector('#topBar label').firstChild.nodeType === 3 ? doc.querySelector('#topBar label') : doc.querySelector('#topBar label')), true);
+  assert.equal(isHapticTriggerTarget(doc.getElementById('b1')), true);
+  assert.equal(isHapticTriggerTarget(doc.getElementById('subBtn')), false, '移星换斗副盘按钮不重复震动');
+  assert.equal(isHapticTriggerTarget(doc.getElementById('sel')), false, '系统下拉框不触发避免双震');
+  assert.equal(isHapticTriggerTarget(doc.getElementById('plain')), false);
+  assert.equal(isHapticTriggerTarget(null), false);
+
+  // 模拟 document 委托与 navigator.vibrate
+  const prevDoc = globalThis.document, prevWin = globalThis.window;
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const listeners = [];
+  const fakeTarget = { nodeType: 1, closest: (sel) => (sel.includes('.btn') ? { tag: 'DIV' } : null) };
+  const fakeNonBtn = { nodeType: 1, closest: () => null };
+  let reduced = false;
+  const vibes = [];
+  globalThis.window = { matchMedia: () => ({ matches: reduced }) };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { vibrate: (ms) => { vibes.push(ms); return true; } } });
+  globalThis.document = { addEventListener: (type, fn) => { if (type === 'pointerdown') listeners.push(fn); } };
+  try {
+    installHapticFeedback();
+    installHapticFeedback(); // 幂等
+    assert.equal(listeners.length, 1, '多次初始化只注册一个 pointerdown 监听');
+    const handler = listeners[0];
+
+    handler({ isTrusted: false, target: fakeTarget });
+    assert.equal(vibes.length, 0, '程序化/脚本事件(isTrusted=false)绝不触发震动');
+    handler({ isTrusted: true, target: fakeNonBtn });
+    assert.equal(vibes.length, 0, '非按钮区域真实点击不震动');
+    handler({ isTrusted: true, target: fakeTarget });
+    assert.deepEqual(vibes, [10], '真实用户按下主按钮触发一次 10ms 震动');
+
+    reduced = true; // 开启减少动态效果
+    handler({ isTrusted: true, target: fakeTarget });
+    assert.equal(vibes.length, 1, 'prefers-reduced-motion 下不触发震动');
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevNavDesc) Object.defineProperty(globalThis, 'navigator', prevNavDesc); else delete globalThis.navigator;
+  }
+});
