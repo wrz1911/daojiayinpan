@@ -12,6 +12,7 @@ import { logErr } from './error-log.js';
 import { escHtml } from './format-util.js';
 import { pushDismissLayer } from './dismiss-stack.js';
 import { playSoftFadeIn } from './motion.js';
+import { showToast } from './toast.js';
 
 export const STORAGE_KEY = 'qimen_saved';
 const STORAGE_FILE = 'backups.json';
@@ -191,6 +192,7 @@ function _doSave() {
     _syncToFile();
     renderBottomBar();
     _closeSheet();
+    showToast('已保存到排盘历史');
   } catch(e) { alert('保存失败: '+e.message); }
   } catch(e) { alert('_doSave错误: '+e.message); }
 }
@@ -505,6 +507,7 @@ function _importJSON() {
         _syncToFile();
         renderBottomBar();
         showSavedList();
+        showToast('已导入 ' + d.length + ' 条排盘记录');
       } catch(e) { alert('导入失败: '+e.message); }
     };
     reader.readAsText(file);
