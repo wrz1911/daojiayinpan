@@ -1048,22 +1048,26 @@ body{ padding-top: var(--topbar-h) !important; }
 #panWrap > #content{ padding:0 !important; margin-top:0 !important; border:none !important; background:transparent !important; box-shadow:none !important; border-radius:0 !important; }
 /* 框线直接画在 #pan 自身 border 上: 外扩 box-shadow 会被后绘制的左右暗干白底 TD 盖住右边和下边 */
 #panWrap > #content table#pan{
-  border-radius:0 !important; outline:none !important;
-  border:2px solid color-mix(in srgb, var(--c-theme) 68%, rgba(222,173,104,0.85)) !important;
-  box-shadow:0 0 0 1px rgba(222,173,104,0.45), 0 4px 14px rgba(10,130,120,0.10) !important;
+  /* 用 outline 画外框而非 border: border-collapse 下 table 设 2px border 会把内部 td 格线宽度压成 0.76px 细不可见;
+     outline 不参与折叠边框计算、不占宽度、四边完整且不被相邻白底遮挡, td 保持原版标准 1px 清晰格线 */
+  border:none !important; border-radius:0 !important;
+  outline:2px solid color-mix(in srgb, var(--c-theme) 68%, rgba(222,173,104,0.85)) !important;
+  outline-offset:0 !important;
+  box-shadow:0 4px 14px rgba(10,130,120,0.12) !important;
 }
 #panWrap > #content table#pan td[id^="gong"]{
-  border-color:color-mix(in srgb, var(--c-theme) 16%, rgba(205,190,160,0.7));
+  /* 清晰的墨青灰内格线(对齐原版 #666 的高辨识度, 改为青玉墨调更温润): 开启地八神/人八神后每行三字并列也不跨宫连读 */
+  border-color:#5d7a72;
   background-image:none !important;
   background-color:var(--c-bg);
 }
 @media (prefers-color-scheme: dark){
   #panWrap > #content table#pan{
-    border-color:rgba(23,201,184,0.72) !important;
-    box-shadow:0 0 0 1px rgba(222,173,104,0.35), 0 4px 16px rgba(0,0,0,0.35) !important;
+    outline-color:rgba(23,201,184,0.78) !important;
+    box-shadow:0 4px 16px rgba(0,0,0,0.35) !important;
   }
   #panWrap > #content table#pan td[id^="gong"]{
-    border-color:rgba(23,201,184,0.16);
+    border-color:rgba(110, 165, 156, 0.52);
     background-color:var(--c-bg);
   }
 }
@@ -1237,13 +1241,15 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 /* 专题盘(穿壬)与副盘(移星换斗/向角度选局)及面板输入框一致性协调 */
 /* 穿壬九宫外层为 .cr-grid-wrap: 补主盘同款青金细铜框(不覆盖穿壬宫格自身背景, 保留可能的标记底色) */
 #panWrap .cr-grid-wrap table#pan{
-  border:2px solid color-mix(in srgb, var(--c-theme) 68%, rgba(222,173,104,0.85)) !important;
-  box-shadow:0 0 0 1px rgba(222,173,104,0.40) !important;
+  border-color:color-mix(in srgb, var(--c-theme) 55%, rgba(222,173,104,0.75)) !important;
+  outline:2px solid color-mix(in srgb, var(--c-theme) 68%, rgba(222,173,104,0.85)) !important;
+  outline-offset:0 !important;
+  box-shadow:none !important;
 }
 @media (prefers-color-scheme: dark){
   #panWrap .cr-grid-wrap table#pan{
-    border-color:rgba(23,201,184,0.72) !important;
-    box-shadow:0 0 0 1px rgba(222,173,104,0.32) !important;
+    border-color:rgba(23,201,184,0.45) !important;
+    outline-color:rgba(23,201,184,0.78) !important;
   }
 }
 /* 副盘外层也是 <div id="content">: 清掉原 CSS #content 残留的 1px 白灰外框与 -1px margin, 换细一号青金框与纯净玉底 */
@@ -1252,7 +1258,9 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   background:transparent !important; box-shadow:none !important;
 }
 #yixinghuandouDIV table#pan, #xiangjuDIV table#pan{
-  border:1.5px solid color-mix(in srgb, var(--c-theme) 55%, rgba(222,173,104,0.7)) !important;
+  border-color:#93b0a7 !important;
+  outline:1.5px solid color-mix(in srgb, var(--c-theme) 62%, rgba(222,173,104,0.7)) !important;
+  outline-offset:0 !important;
   box-shadow:none !important;
 }
 #yixinghuandouDIV table#pan td[id^="gong"], #xiangjuDIV table#pan td[id^="gong"]{
