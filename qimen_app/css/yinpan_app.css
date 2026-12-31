@@ -1263,6 +1263,45 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 #sheetOverlay{
   backdrop-filter:none;
 }
+/* 底部抽屉遮罩: 改青玉柔雾淡色替代纯黑压暗, 与全屏弹窗遮罩色调统一 */
+#sheetOverlay{ background:rgba(16, 72, 68, 0.30) !important; transition:opacity 0.25s ease !important; }
+@media (prefers-color-scheme: dark){
+  #sheetOverlay{ background:rgba(3, 14, 24, 0.52) !important; }
+}
+
+/* 关于弹窗: 统一青玉玻璃玉牌质感、顶部青金光带、版本小胶囊与青金主按钮(保留原 id 与文案不变) */
+#aboutDlg{
+  background-color:rgba(12, 52, 50, 0.30) !important;
+  backdrop-filter:blur(10px) saturate(1.15);
+}
+@media (prefers-color-scheme: dark){
+  #aboutDlg{ background-color:rgba(3, 14, 24, 0.58) !important; }
+}
+#aboutDlg .about-card{
+  position:relative;
+  background:color-mix(in srgb, var(--c-bg) 95%, transparent) !important;
+  border-radius:18px !important;
+  border:1px solid color-mix(in srgb, var(--c-theme) 24%, rgba(222,173,104,0.40)) !important;
+  box-shadow:0 20px 60px rgba(8, 60, 56, 0.22), 0 0 0 1px rgba(255,255,255,0.35) inset !important;
+  padding:26px 24px 22px !important;
+}
+#aboutDlg .about-card::before{
+  content:""; position:absolute; top:0; left:18%; right:18%; height:3px; border-radius:0 0 4px 4px;
+  background:linear-gradient(90deg, transparent, rgba(13,194,179,0.85), rgba(222,173,104,0.85), transparent);
+}
+#aboutDlg .about-ver{
+  display:inline-block; margin:0 auto 14px !important; padding:2px 11px; border-radius:999px;
+  background:color-mix(in srgb, var(--c-theme) 10%, var(--c-bg));
+  color:var(--c-theme) !important; font-weight:600; font-size:12px !important; letter-spacing:0.5px;
+  border:1px solid color-mix(in srgb, var(--c-theme) 20%, transparent);
+}
+#aboutCloseBtn{
+  background:linear-gradient(135deg, #0db5a6, #0b9588) !important;
+  color:#ffffff !important; border-color:transparent !important;
+  box-shadow:0 4px 14px rgba(13, 181, 166, 0.28);
+  transition:transform .14s ease, box-shadow .2s ease !important;
+}
+#aboutCloseBtn:active{ transform:scale(0.96); }
 /* 宫详情 Tab 胶囊: 选中背景与文字色由内联 var(--c-theme)/灰切换时平滑过渡, 按压微缩 */
 [id^="palace_tab_"][id$="_tabs"] > span{
   transition:background-color .2s ease, color .2s ease, transform .14s ease;

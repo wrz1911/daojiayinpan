@@ -2,6 +2,8 @@
 import { logErr } from './error-log.js';
 import { pushDismissLayer } from './dismiss-stack.js';
 import { playDialogExit } from './motion.js';
+import { playSoftFadeIn } from './motion.js';
+import { lightTap } from './haptics.js';
 
 // === 关于弹窗 ===
 const APP_VERSION = '1.6.0';
@@ -20,17 +22,19 @@ export function showAbout() {
         + '<b>键盘快捷键</b><br>1–6 切换盘型 &nbsp;·&nbsp; ← → 调整时辰<br>'
         + 'Ctrl+S 保存 &nbsp;·&nbsp; Ctrl+H 排盘历史 &nbsp;·&nbsp; Esc 关闭弹窗</div>'
       : '';
-    dlg.innerHTML = '<div style="background:var(--c-bg);border-radius:12px;padding:20px;max-width:340px;width:88%;text-align:center">' +
+    dlg.innerHTML = '<div class="about-card" style="background:var(--c-bg);border-radius:12px;padding:20px;max-width:340px;width:88%;text-align:center">' +
       '<div style="font-size:18px;font-weight:bold;margin-bottom:4px">道家阴盘奇门遁甲</div>' +
-      '<div style="font-size:13px;color:var(--c-text-3);margin-bottom:14px">v' + APP_VERSION + '</div>' +
+      '<div class="about-ver" style="font-size:13px;color:var(--c-text-3);margin-bottom:14px">v' + APP_VERSION + '</div>' +
       '<div style="font-size:14px;line-height:1.9;color:var(--c-text)">作者: ' + APP_AUTHOR + '</div>' +
       '<div style="font-size:14px;line-height:1.9;color:var(--c-text)">开源项目地址:<br><span style="color:var(--c-theme)">https://' + APP_REPO + '</span></div>' +
       kbdHint +
       '<button id="aboutCloseBtn" style="margin-top:16px;padding:8px 32px;border:1px solid var(--c-border);border-radius:20px;background:var(--c-bg);color:var(--c-text);font-size:14px;cursor:pointer">关闭</button>' +
       '</div>';
     document.body.appendChild(dlg);
+    playSoftFadeIn(dlg.firstElementChild, 12, 250);
     let popLayer = null;
     const closeDlg = () => {
+      lightTap();
       if (popLayer) { popLayer(); popLayer = null; }
       playDialogExit(dlg, () => { if (dlg.parentNode) dlg.parentNode.removeChild(dlg); });
     };

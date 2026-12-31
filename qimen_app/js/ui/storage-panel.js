@@ -13,12 +13,29 @@ import { escHtml } from './format-util.js';
 import { pushDismissLayer } from './dismiss-stack.js';
 import { playSoftFadeIn } from './motion.js';
 import { showToast } from './toast.js';
+import { lightTap } from './haptics.js';
 
 export const STORAGE_KEY = 'qimen_saved';
 const STORAGE_FILE = 'backups.json';
 const STORAGE_DIR = 'qimen';
 
 let _sheetLayerPop = null;
+let _sheetCloseTimers = [];
+
+function _clearSheetCloseTimers() {
+  for (const t of _sheetCloseTimers) clearTimeout(t);
+  _sheetCloseTimers = [];
+}
+
+function _laterHide(el, prop, val, ms) {
+  const t = setTimeout(() => {
+    const i = _sheetCloseTimers.indexOf(t);
+    if (i !== -1) _sheetCloseTimers.splice(i, 1);
+    if (el) el.style[prop] = val;
+  }, ms);
+  if (t && typeof t.unref === 'function') t.unref();
+  _sheetCloseTimers.push(t);
+}
 
 export function createStoragePanel(deps) {
   const {
@@ -91,6 +108,8 @@ function _ensureSheet() {
 }
 
 function _openSheet(html) {
+  // 若上一次关闭动画的延迟隐藏 timer 尚未到期, 必须先作废, 否则 250/300ms 后旧 timer 会把新打开的抽屉强行 display:none
+  _clearSheetCloseTimers();
   let {overlay, sheet} = _ensureSheet();
   sheet.innerHTML = html;
   overlay.style.display = 'block';
@@ -107,11 +126,14 @@ function _openSheet(html) {
 }
 
 function _closeSheet() {
+  _clearSheetCloseTimers();
   if (_sheetLayerPop) { const pop = _sheetLayerPop; _sheetLayerPop = null; pop(); }
   let overlay = document.getElementById('sheetOverlay');
   let sheet = document.getElementById('bottomSheet');
-  if (overlay) { overlay.style.opacity = '0'; setTimeout(() => {overlay.style.display='none';}, 250); }
-  if (sheet) { sheet.style.transform = 'translateX(-50%) translateY(100%)'; setTimeout(() => {sheet.style.display='none';}, 300); }
+  const isOpen = (overlay && overlay.style.display === 'block') || (sheet && sheet.style.display === 'block');
+  if (isOpen) lightTap();
+  if (overlay) { overlay.style.opacity = '0'; _laterHide(overlay, 'display', 'none', 250); }
+  if (sheet) { sheet.style.transform = 'translateX(-50%) translateY(100%)'; _laterHide(sheet, 'display', 'none', 300); }
 }
 
 function savePan() {

@@ -178,3 +178,40 @@ test('老用户 localStorage 存档兼容: 时/心/老命理存档保存、过�
 
   w.close();
 });
+
+test('底部抽屉竞态守护: 关闭动画未完成时立即重开, 旧延迟隐藏 timer 不会把新抽屉强行关掉', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.alert = () => {};
+  w.confirm = () => true;
+  w.eval(bundle);
+  await sleep(150);
+
+  // 打开排盘历史抽屉 -> 立即点关闭叉触发带 250/300ms timer 的关闭 -> 60ms 后马上点「保存」重开抽屉
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(80);
+  assert.equal(w.document.getElementById('bottomSheet').style.display, 'block');
+  w.document.getElementById('sheetCloseX2').click();
+  await sleep(40); // 关闭 timer(250/300ms) 尚未到期
+  w.document.getElementById('barSaveBtn').click();
+
+  await sleep(450); // 跨越旧关闭 timer 的到期时刻
+  const sheet = w.document.getElementById('bottomSheet');
+  assert.equal(sheet.style.display, 'block', '旧关闭 timer 不得把重开后的抽屉隐藏');
+  assert.ok(w.document.getElementById('sheetSaveName'), '抽屉内显示的是后打开的「保存排盘」内容');
+  assert.equal(w.document.getElementById('sheetOverlay').style.display, 'block', '遮罩保持可见不被旧 timer 关掉');
+
+  // 再通过返回键正常关闭抽屉并等待彻底隐藏
+  w.__uiHandleBack();
+  await sleep(350);
+  assert.equal(sheet.style.display, 'none', '最后一次关闭正常滑出隐藏');
+  w.localStorage.removeItem('qimen_saved');
+  w.close();
+});
