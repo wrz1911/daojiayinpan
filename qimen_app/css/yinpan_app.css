@@ -935,19 +935,23 @@ body{
 /* 3. 顶栏: 毛玻璃磨砂底 + 现代胶囊分段盘型切换(:has 选中态) */
 #mainDIV{ position:relative; z-index:1; }
 #topBar{
-  /* 纯不透明底: 滚动查看大运/历史时绝不让下方文字透上来; 省去滚动时的全屏 blur 合成开销 */
-  background:var(--c-bg);
-  border-bottom:1px solid color-mix(in srgb, var(--c-theme) 35%, rgba(222,173,104,0.45));
-  box-shadow:0 3px 16px rgba(10,130,120,0.10), 0 1px 0 rgba(222,173,104,0.28);
+  /* 与 body 相同的 fixed 视口渐变: 像素级融入绸缎背景消除「白横杠割裂感」, 且渐变本身不透明、下方滚动文字绝不透出 */
+  background:linear-gradient(140deg, #c4ece3 0%, #d9efe6 30%, #f3e2bf 64%, #bde7e1 100%) fixed;
+  border-bottom:none;
+  box-shadow:none;
   padding:0 5px; gap:3px; justify-content:center;
 }
 #topBar label{
   position:relative; height:25px; padding:0 9px; border-radius:999px;
   font-size:12.5px; font-weight:500; letter-spacing:0.3px;
-  color:var(--c-text-2);
-  background:color-mix(in srgb, var(--c-bg) 65%, transparent);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c-theme) 12%, transparent);
+  color:var(--c-text);
+  background:rgba(255, 255, 255, 0.55);
+  box-shadow:inset 0 0 0 1px rgba(13, 194, 179, 0.14);
   transition:background .2s ease, color .2s ease, box-shadow .25s ease, transform .15s ease;
+}
+@media (prefers-color-scheme: dark){
+  #topBar{ background:linear-gradient(140deg, #0f1b2a 0%, #172436 36%, #271c33 70%, #0f2630 100%) fixed; }
+  #topBar label{ color:var(--c-text-2); background:rgba(23, 32, 48, 0.55); box-shadow:inset 0 0 0 1px rgba(23,201,184,0.16); }
 }
 #topBar label:active{ transform:scale(0.95); }
 #topBar label input[type=radio]{ position:absolute; width:1px; height:1px; opacity:0; margin:0; padding:0; pointer-events:none; }
@@ -964,11 +968,16 @@ body{
 /* 4. 单栏一体玉牌容器: 时间选择/表头/九宫暗干/按钮收进同一温润玉牌, 共享同一玉底与左右对齐内边距 */
 @media (max-width:1099px){
   body #mainDIV{
-    margin:8px 6px 12px;
+    box-sizing:border-box;
+    margin:10px 6px 12px;
     padding:2px 8px 10px !important;
-    background:var(--c-bg);
+    /* 静态青金渐变镶边(padding-box/border-box 双背景, 零动画开销) + 内部纯玉底 */
+    border:1.5px solid transparent;
+    background:
+      linear-gradient(var(--c-bg), var(--c-bg)) padding-box,
+      linear-gradient(135deg, rgba(13,194,179,0.5), rgba(222,173,104,0.6), rgba(13,194,179,0.42)) border-box;
     border-radius:14px;
-    box-shadow:0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, rgba(222,173,104,0.36)), 0 6px 24px rgba(10,130,120,0.10);
+    box-shadow:0 8px 28px rgba(10,130,120,0.12);
   }
   /* 时间选择器去独立卡片框, 化作玉牌抬头区, 底部一条细格线与表头自然相连 */
   .form-card{
@@ -1057,7 +1066,7 @@ body{
   position:relative;
   border:1px dashed rgba(222,173,104,0.5) !important;
   background-color:var(--c-bg) !important;
-  background-image:radial-gradient(circle, rgba(222,173,104,0.20) 0%, rgba(13,194,179,0.12) 42%, transparent 72%) !important;
+  background-image:none !important;
 }
 #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::after{
   content:"";

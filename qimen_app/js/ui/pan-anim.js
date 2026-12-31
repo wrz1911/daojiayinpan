@@ -1,8 +1,10 @@
 /**
  * 九宫布阵入场动效 —— 原生 WAAPI(Web Animations API) 零依赖
  * 按后天八卦八宫环顺序(巽4→离9→坤2→兑7→乾6→坎1→艮8→震3)错峰点亮各宫。
- * 只通过 WAAPI 动画 opacity(不写入内联 style 字符串、不改变任何几何尺寸/位置),
- * 对 innerHTML 快照、66 项基准与阴干对齐 getBoundingClientRect 测量完全零干扰。
+ * 关键纪律: 绝不直接对 <td> 播 transform —— 对 table-cell 加 transform 会把它提升为独立合成层,
+ * 破坏 border-collapse 表格边框并导致相邻宫格背景/光晕层错位重绘(实测深色系下离9宫出现光晕错位块)。
+ * 改为只对宫格内部的普通内容容器(.pan-cell div)播入场动画: 表格骨架、宫格边框与位置纹丝不动,
+ * 宫内神星门干文字像布阵般错峰浮现, 且动画结束后 getBoundingClientRect 布局完全未受干扰。
  */
 
 const RING_GONGS = [4, 9, 2, 7, 6, 1, 8, 3];
@@ -17,20 +19,28 @@ export function playGridEntrance(onDone) {
     for (let i = 0; i < list.length; i++) {
       const el = list[i];
       if (el.closest && el.closest('#yixinghuandouDIV, #xiangjuDIV')) continue;
-      if (typeof el.animate !== 'function') { if (onDone) onDone(); return; }
-      el.animate(
+      // 优先作用于宫格内普通 div(.pan-cell), 避免 <td> transform 合成层副作用
+      const target = (el.querySelector && el.querySelector('.pan-cell')) || null;
+      const animEl = target && typeof target.animate === 'function' ? target : el;
+      if (typeof animEl.animate !== 'function') { if (onDone) onDone(); return; }
+      if (animEl === el) {
+        // 兜底无 .pan-cell 时只对 td 播 opacity, 绝不加 transform
+        animEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: idx * 36, easing: 'ease-out' });
+      } else {
+        animEl.animate(
         [
-          { opacity: 0, transform: 'scale(0.88) translateY(10px)' },
-          { opacity: 1, transform: 'scale(1) translateY(0)' }
+          { opacity: 0, transform: 'translateY(6px)' },
+          { opacity: 1, transform: 'translateY(0)' }
         ],
-        { duration: 360, delay: idx * 38, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.2)' }
+        { duration: 340, delay: idx * 36, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
       );
+      }
       played++;
       break;
     }
   });
-  // 动画期间 transform 会影响 getBoundingClientRect, 播完后(最晚约 640ms)回调触发幂等阴干对齐
-  if (onDone) setTimeout(onDone, played ? 700 : 0);
+  // 内容容器动画不影响 td 几何, 播完后回调再保险做一次幂等阴干对齐
+  if (onDone) setTimeout(onDone, played ? 660 : 0);
 }
 
 // 起局值符宫光环点缀: 在主盘布阵淡入后, 给值符所在宫播一次柔和青金内光晕呼吸
