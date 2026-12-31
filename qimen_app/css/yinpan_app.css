@@ -1626,6 +1626,13 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
     box-shadow:0 0 0 2px rgba(222, 173, 104, 0.14);
   }
 }
+
+/* 键盘焦点可见性(:focus-visible): 覆盖原 outline:none 导致 Tab 切换下拉框/按钮无焦点提示的问题; 鼠标点击不触发 */
+select:focus-visible, input:focus-visible, button:focus-visible,
+#topBar label:focus-within:has(input:focus-visible){
+  outline:2px solid var(--c-theme) !important;
+  outline-offset:2px !important;
+}
 /* 穿壬/命理面板内的下拉框与输入框统一为精致细青边小圆角(压过内联样式, 不碰文字颜色) */
 #crInputs select, #mlInputs select, #mlInputs input{
   border:1px solid color-mix(in srgb, var(--c-theme) 28%, var(--c-border)) !important;
