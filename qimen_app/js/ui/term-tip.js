@@ -126,9 +126,10 @@ export function createTermTips(deps) {
       h += block('古诀', item.g);
     }
 
-    h += '<div style="text-align:center;margin-top:6px">' +
-      '<span id="termTipClose" style="font-size:13px;color:var(--c-text-3,#999);cursor:pointer;' +
-      'padding:6px 18px;display:inline-block">关闭</span></div>';
+    h += '<div style="text-align:center;margin-top:10px">' +
+      '<span id="termTipClose" style="font-size:14px;color:var(--c-btn-fg);background:var(--c-btn-bg);font-weight:500;' +
+      'cursor:pointer;padding:9px 36px;display:inline-block;border-radius:999px;letter-spacing:0.5px;' +
+      'box-shadow:0 4px 12px rgba(47,111,104,0.22)">关闭</span></div>';
     h += '</div>';
 
     ov.innerHTML = h;
