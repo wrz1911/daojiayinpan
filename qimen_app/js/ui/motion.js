@@ -173,3 +173,20 @@ export function playDialogExit(el, removeFn, duration = 150, originRect = null) 
   timer = setTimeout(finishOnce, dur + 60);
   return true;
 }
+
+/**
+ * 轻量内容块淡入上浮(供弹窗内部 Tab 切换等局部内容切换使用, 不改 display/布局与内联 style):
+ * jsdom 无 animate 或 prefers-reduced-motion 时直接返回 false 不做动作。
+ */
+export function playSoftFadeIn(el, dy = 6, duration = 190) {
+  if (!el || typeof el.animate !== 'function' || prefersReducedMotion()) return false;
+  try {
+    el.animate(
+      [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'translateY(0)' }],
+      { duration: Math.max(0, duration), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}

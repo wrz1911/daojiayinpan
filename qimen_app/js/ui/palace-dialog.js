@@ -1,5 +1,5 @@
 import { pushDismissLayer } from './dismiss-stack.js';
-import { playDialogEnter, playDialogExit } from './motion.js';
+import { playDialogEnter, playDialogExit, playSoftFadeIn } from './motion.js';
 /**
  * 宫位解释弹窗组件 —— UI 层 ESM 模块(第二阶段第一刀, 2026-12-31)
  * ------------------------------------------------------------------
@@ -236,7 +236,7 @@ export function createPalaceDialog(deps) {
       const allT = container.querySelectorAll('[id^="tab_"]');
       for (let t = 0; t < allT.length; t++) { allT[t].style.background = 'var(--c-gray-bg)'; allT[t].style.color = 'var(--c-text-2)'; }
       const el = container.querySelector('#' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-      if (el) el.style.display = 'block';
+      if (el) { el.style.display = 'block'; playSoftFadeIn(el); }
       const tb = container.querySelector('#tab_' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
       if (tb) { tb.style.background = 'var(--c-theme)'; tb.style.color = '#fff'; }
     }

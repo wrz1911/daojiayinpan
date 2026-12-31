@@ -1242,6 +1242,11 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 #sheetOverlay{
   backdrop-filter:none;
 }
+/* 宫详情 Tab 胶囊: 选中背景与文字色由内联 var(--c-theme)/灰切换时平滑过渡, 按压微缩 */
+[id^="palace_tab_"][id$="_tabs"] > span{
+  transition:background-color .2s ease, color .2s ease, transform .14s ease;
+}
+[id^="palace_tab_"][id$="_tabs"] > span:active{ transform:scale(0.95); }
 
 /* 专题盘(穿壬)与副盘(移星换斗/向角度选局)及面板输入框一致性协调 */
 /* 穿壬九宫外层为 .cr-grid-wrap: 补主盘同款青金细铜框(不覆盖穿壬宫格自身背景, 保留可能的标记底色) */

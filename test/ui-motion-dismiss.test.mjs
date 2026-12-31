@@ -388,6 +388,30 @@ test('motion: computeSourceTransform 纯函数几何与 playDialogEnter/Exit 来
   }
 });
 
+test('motion: playSoftFadeIn 无 animate 与 reduced-motion 安全跳过, 正常环境播放入场且不碰 display', async () => {
+  const { playSoftFadeIn } = await import('../qimen_app/js/ui/motion.js');
+  const prevWin = globalThis.window;
+  try {
+    assert.equal(playSoftFadeIn(null), false);
+    assert.equal(playSoftFadeIn({ style: {} }), false, '无 animate 环境返回 false 不抛错');
+
+    globalThis.window = { matchMedia: () => ({ matches: true }) };
+    let called = 0;
+    assert.equal(playSoftFadeIn({ animate() { called++; }, style: {} }), false, 'reduced-motion 下不播放');
+    assert.equal(called, 0);
+
+    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    let frames = null;
+    const fakeEl = { style: { display: 'block' }, animate(f) { frames = f; return {}; } };
+    assert.equal(playSoftFadeIn(fakeEl), true);
+    assert.equal(fakeEl.style.display, 'block', '不修改元素 display 状态');
+    assert.equal(frames[0].opacity, 0);
+    assert.equal(frames[1].transform, 'translateY(0)');
+  } finally {
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+  }
+});
+
 test('motion + pan-anim: 原生 View Transition 运行期间状态标志正确且跳过重复宫格入场, 超时兜底复位', async () => {
   const { withViewTransition, isNativeViewTransitionRunning } = await import('../qimen_app/js/ui/motion.js');
   const { playGridEntrance } = await import('../qimen_app/js/ui/pan-anim.js');
