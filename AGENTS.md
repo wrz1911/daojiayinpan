@@ -125,6 +125,7 @@
   - **尚未安装**（登录 shell `zsh -lc` 与常见路径均查过）：Homebrew、Node/npm（`~/.nvm`、`/usr/local/bin` 均无）、Rust/rustup（`~/.cargo`、`~/.rustup` 均不存在）。届时安装 Rust 用 rustup 官方脚本、Node 用官方安装包或 nvm（装前与用户确认）。
 - **用户明确编译要求**：**编译「带 ARM 的通用包」（Universal 双架构 `universal-apple-darwin`，同时包含 `x86_64` + `arm64` 两个 slice），不要只编 x86 原生单架构**；Rust 需 `rustup target add x86_64-apple-darwin aarch64-apple-darwin` 两个目标，Tauri 构建带 `--target universal-apple-darwin`（如 `npx tauri build --bundles dmg --target universal-apple-darwin`）。
 - **本机运行边界**：这台 Intel Mac **只能运行通用包中的 `x86_64` slice**（本机直接打开验证用 `x86_64`），无法本机运行 arm slice；**ARM 测试机用户稍后提供**，届时再到 ARM 机上验证 arm 运行。
+- **sudo 权限**：安装系统级工具（如 pkg 安装包 / Homebrew 初始化）若需 `sudo` 密码，用户已于会话提供（用户 `wrz`）；密码**严禁明文写入本 git 仓库**，本机离线备份位于仓库外 `/home/wrz/.secrets/mac-wrz-sudo`（权限 0600，远程使用方式如 `ssh mac 'sudo -S -p "" ...' < /home/wrz/.secrets/mac-wrz-sudo`，注意管道组合方式确保密码正确传入 stdin）。
 - **CI 对齐参数**（`.github/workflows/release.yml` macos job）：`runs-on: macos-latest`（CI 是 arm64）、Node `26`、Rust `stable`（`dtolnay/rust-toolchain@stable`）；构建步骤为 `npm install --legacy-peer-deps`（npm>=12 加 `--allow-remote=all`）→ `npm run build:bundle` → 按 workflow 拷贝 `yinpan_app.min.css`（改名为 `yinpan_app.css`）/ `qimen_bundle.min.js` / `gong_detail_data.js` / `yinpan.html` 到 `web/qimen_app/` 并生成 `web/index.html` 跳转页 → `npx tauri build --bundles dmg`；版本号 CI 从 tag 注入 `src-tauri/tauri.conf.json`（本地调试勿改正式版本号、绝不 push 远端或打 tag）。
 - **执行边界**：用户明确说不着急（后续给 ARM 机），平时前端验证仍以 Android 模拟器 / 真实 Wayland WebKitGTK 为主；真正开始往 Mac 安装工具链或编译前先与用户确认时机。
 
