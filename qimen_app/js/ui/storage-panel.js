@@ -48,7 +48,7 @@ export function createStoragePanel(deps) {
     getSaveMode, getXju, setXju, getMlVals, setMlVals,
     getXpRecord, restoreXp, getNongliFull, getPalaces, getShenAbbr,
     renderBottomBar, bindActionButtons, fixAlign,
-    syncReplayState,
+    syncReplayState, onReplayAuxSync,
     mingliChart, renderMingli, renderMingliInputs, mingliYun, mingliFixLayout, setMingliData,
   } = deps;
 
@@ -437,6 +437,8 @@ function loadSaved(i) {
     }
     // 同步共享 panState 与外圈缓存到本张回放盘(非命理严格保留 r.html 视觉不动, 详见 ui/replay-sync.js)
     if (typeof syncReplayState === 'function') syncReplayState(r, replayMlData);
+    // 同步已展开的附属面板: 金口诀开着则按回放盘重绘(非时盘收起), 选局副盘收起, 防同屏上下残留旧盘
+    if (typeof onReplayAuxSync === 'function') onReplayAuxSync(r);
     renderBottomBar();
     bindActionButtons();
     setTimeout(fixAlign, 50);

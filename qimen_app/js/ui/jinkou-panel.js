@@ -349,16 +349,18 @@ function toggleJinKouJue(noScroll) {
     scheduleGentleScroll(() => { const r = document.getElementById('jinkoujueDIV'); if (r) r.scrollIntoView({ behavior:scrollBehavior(), block:'start' }); }, 120, 'jk-open');
   }
 }
-/* 报数输入: 只重绘起法区, 避免整盘重排导致输入框失焦 */
+/* 报数输入: 只重绘结果子区 #jkAdvNumResult, 绝不销毁重建 <input> 输入框。
+   原实现每次 input 都重建输入框再 focus+setSelectionRange: 真实内核下连续快速打字会吞首字符/丢光标
+   (且 type=number 不支持 setSelectionRange 会抛 InvalidStateError)。保留输入框节点不动后光标天然连续;
+   仅在未持有焦点时才补 focus(兼容程序化触发场景)。 */
 function _jkSetNum(v) {
   const n = parseInt(v, 10);
   _jkNum = (isNaN(n) || n < 1) ? 0 : n;
-  const el = document.getElementById('jkAdvNum');
-  if (el) {
-    try { el.innerHTML = _jkAdvNumHtml(_jkOpts()); } catch (e) { logErr('jkSetNum', e && e.message); }
-    const inp = document.getElementById('jkNumInp');
-    if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch {} }
-  }
+  const box = document.getElementById('jkAdvNumResult');
+  if (!box) return;
+  try { box.innerHTML = _jkAdvNumResultHtml(_jkOpts()); } catch (e) { logErr('jkSetNum', e && e.message); }
+  const inp = document.getElementById('jkNumInp');
+  if (inp && document.activeElement !== inp) inp.focus();
 }
 
 function toggleDiBaShen() {
@@ -447,6 +449,19 @@ function _jkAdvHtml(opt, chart) {
 
 /* 先起人元法 / 先起贵神法: 由报数反推地分, 需即时输入, 故单独渲染(带输入框) */
 function _jkAdvNumHtml(opt) {
+  const n = (typeof _jkNum === 'number' && _jkNum > 0) ? _jkNum : 0;
+  const inp = '<input id="jkNumInp" type="number" min="1" max="60" inputmode="numeric" ' +
+    (n ? 'value="' + n + '" ' : '') + 'placeholder="报数" ' +
+    'style="width:62px;background:var(--c-btn-gray);color:var(--c-text);border:1px solid var(--c-border);' +
+    'border-radius:5px;padding:2px 6px;font-size:.95em;text-align:center">';
+  return '<div style="display:flex;align-items:baseline;gap:6px;margin-bottom:3px">' +
+      '<b style="color:var(--c-gold);font-size:.95em">先起法</b>' +
+      '<span style="color:var(--c-text-4);font-size:.8em">报数反推地分（1 子 / 2 丑 …）</span>' + inp +
+    '</div>' +
+    '<div id="jkAdvNumResult" style="display:flex;flex-wrap:wrap;gap:4px">' + _jkAdvNumResultHtml(opt) + '</div>';
+}
+
+function _jkAdvNumResultHtml(opt) {
   const WXO = QM.WX_OF || {};
   const n = (typeof _jkNum === 'number' && _jkNum > 0) ? _jkNum : 0;
   const cell = (label, val, dfIdx, note) => {
@@ -470,15 +485,7 @@ function _jkAdvNumHtml(opt) {
       if (b && b.difen) rows += cell('贵神法', b.difen, b.difenIdx, '(' + b.wantZhi + b.wantShen + '→' + b.difen + ')');
     } catch (e) { logErr('jkAdv.xq2', e && e.message); }
   }
-  const inp = '<input id="jkNumInp" type="number" min="1" max="60" inputmode="numeric" ' +
-    (n ? 'value="' + n + '" ' : '') + 'placeholder="报数" ' +
-    'style="width:62px;background:var(--c-btn-gray);color:var(--c-text);border:1px solid var(--c-border);' +
-    'border-radius:5px;padding:2px 6px;font-size:.95em;text-align:center">';
-  return '<div style="display:flex;align-items:baseline;gap:6px;margin-bottom:3px">' +
-      '<b style="color:var(--c-gold);font-size:.95em">先起法</b>' +
-      '<span style="color:var(--c-text-4);font-size:.8em">报数反推地分（1 子 / 2 丑 …）</span>' + inp +
-    '</div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:4px">' + (rows || '<span style="color:var(--c-text-4);font-size:.85em">输入报数后显示结果</span>') + '</div>';
+  return rows || '<span style="color:var(--c-text-4);font-size:.85em">输入报数后显示结果</span>';
 }
 function _jkAdvNumSection(opt) {
   return '<div id="jkAdvNum" style="margin-top:7px">' + _jkAdvNumHtml(opt) + '</div>';
@@ -516,6 +523,13 @@ function _closeJinKouPanel() {
     toggle: toggleJinKouJue,
     isOpen: () => !!_jkShow,
     closePanel: _closeJinKouPanel,
+    // 保持开合状态原地按最新时间重绘(供历史回放同步下方金口诀面板, 不触发开关切换或自动滚屏)
+    refresh: () => {
+      if (!_jkShow) return;
+      const div = document.getElementById('jinkoujueDIV');
+      if (!div) { _jkShow = false; syncToggleBtns(); return; }
+      _renderJinKouPanel(div);
+    },
     resetToggles,
     updateBaShen,
     toggleDiBaShen,

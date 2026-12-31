@@ -117,22 +117,24 @@
 
 ## 构建与本地验证命令
 
-### 桌面原生 Tauri 测试环境：本机编译推 `note` 隔离运行（严禁占用本机屏幕）
+### 桌面原生 Tauri 测试环境：本机 Wayland 直接调试（首选，用户 2026-12-31 21:05 已明确解锁授权）
 
-- **硬性纪律（用户 2026-12-31 明确要求）**：本机屏幕用户要自用，**严禁在本机弹测试窗口或跑 `spectacle`/全屏截图工具**；本机只跑纯终端后台编译与 `npm test`。桌面原生测试在另一台 Arch 机器 **`ssh note`**（免密 SSH，用户 `wrz`，密码离线存于仓库外 `/home/wrz/.secrets/note-sudo` 权限 0600）执行。
-- **已验证的「本机编译 → 推 note 隔离原生运行」标准流程**：
-  1. 本机 `npm test` 全绿后按 CI 拷 `web/` 四文件（`yinpan_app.min.css` 改名为 `yinpan_app.css` 等），在 `src-tauri` 跑 `cargo build --release`（本机已有约 6.8G target 缓存，增量编译约 35~42s，无需打 deb/rpm）；本机与 note 的 glibc(2.44) 与 WebKitGTK(2.54.6) 完全一致，二进制直接 ABI 兼容；
-  2. `scp` 二进制先传到 note 的 `~/qimen-native-test/app.new` 再远端 `mv` 原子替换（避免覆盖运行中二进制报 ETXTBSY）；
-  3. 在 note 上用**纯内存 headless cage（wlroots）**跑原生二进制，零物理屏幕显示、互不干扰：环境变量 `XDG_RUNTIME_DIR=<独立0700目录> WAYLAND_DISPLAY=wayland-qm GDK_BACKEND=wayland WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1` 执行 `cage -s -d -- /home/wrz/qimen-native-test/app`（实际 socket 名为 `wayland-0`，后续工具统一用 `XDG_RUNTIME_DIR` 下实际生成的 socket 名）；
-  4. **输入与截图**：在 note 上已装 `wtype` 与 `grim`（KDE 官方 `spectacle` 也已装但单实例并发调用易 crash，本场景优先用 `grim` 对隔离 socket 截图）；`wtype` 创建虚拟键盘后**需先 `-d 600` 延迟再发有效键**（否则 App 尚未完成 `wl_keyboard` 绑定丢键，例如 `wtype -d 600 -k 1 -k 3`），截图用 `grim <out.png>`（连隔离 socket），再用 `scp` 拉回本机 `read_image` 肉眼核对；
-  5. **读取 Tauri localStorage/errlog**：note 上 `<home>/.local/share/tauri_localhost_0.localstorage` 是 SQLite（表 `ItemTable`），Python `sqlite3` 只读查询 `qimen_errlog` 值（注意 blob 为 UTF-16LE 编码需 `.decode('utf-16le')`），可精确核对运行期有无 `logErr`！
-- **踩坑铁律**：
-  - **绝不在含命令字符串的 bash 脚本里用 `pkill -f "xxx"` 或按整段 cmdline 子串匹配杀进程**（会匹配到外层 bash 自己的命令行文本把当前 shell 杀掉，导致 SSH 退出码 255 无声中断！）；清理测试进程一律用 Python 遍历 `/proc` **只匹配 `argv[0]` 可执行路径**（必要时校验 `environ` 中隔离 RT 目录）并排除自身与父进程；
-  - **绝不向真实桌面合成器（note 的 KWin Wayland 或本机 Wayland）用 `ydotool` 发全局键鼠**：note 的真实桌面上用户开着 Konsole `vim`，全局键鼠会落进用户的 vim 里（若终端被 Ctrl+S XOFF 冻结按 Ctrl+Q 恢复）；只在隔离 headless cage 内用 `wtype`；
-  - `litty` 已可通过 `litty/packaging/arch/PKGBUILD` 打包并用 `pacman -U` 安装到 note（连同标准 `libliui` 包与官方 `libghostty-vt` 依赖），其 LAP 调试参数为 `--agency-auto-allow <sock>` 与 `libliui/scripts/lap`（`terminal.run`/`capture`）；但 **`litty` 需 Vulkan 1.3 Wayland WSI，不能跑在 headless pixman cage 中**，故原生 Tauri 隔离测试用上面的 headless cage 方案。
-- **平台优先级（用户 2026-12-31 明确）**：**本应用主战场是手机（Android / WebView）**；桌面版后续另有专门的工程（Qt / libui 方向），Tauri 桌面壳与桌面宽屏仅做基础兼容维护即可，前端视觉与原生手感打磨**以手机端体验为第一优先级**。
+- **用户最新明确授权**：「可以转回本机的屏幕了，你可以随意用了，还是在本地的 Wayland 好调试」——**本机 KDE Wayland 会话直接启动原生 Tauri App 调试是首选方式**，允许弹测试窗口与截取 App 窗口；远程 `ssh note` 纯内存 headless cage 方案保留为备用（原 note 流程要点见 `docs/memory/build-env.md`）。
+- **本机环境参数**：本机是 KDE Plasma（`kwin_wayland`，socket `/run/user/1000/wayland-1`）。后台 shell 默认没有会话环境变量，运行 GUI/截图/DBus 命令前必须显式带：
+  `export XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 GDK_BACKEND=wayland DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`
+- **标准本机原生实测流程（已全部实测打通）**：
+  1. 本机 `npm test` 全绿后按 CI 拷 `web/`（`yinpan_app.min.css` 拷为 `web/qimen_app/css/yinpan_app.css`、`qimen_bundle.min.js`、`gong_detail_data.js`、`yinpan.html`），`cd src-tauri && cargo build --release`（增量约 50s）——release 二进制已内嵌前端资源，直接运行 `src-tauri/target/release/app` 即是最新代码；后台用 `nohup ... >/tmp/qm-native.log 2>&1 &` 启动脱离当前 shell；
+  2. **键盘输入必须用 `ydotool`，不要用 `wtype`**：KWin **不支持 `wtype` 的 `virtual-keyboard` 协议**（发键静默失败）；先启动一次守护 `nohup ydotoold --socket-path=/tmp/.ydotool_socket >/tmp/ydotoold.log 2>&1 &`（当前用户在 `input` 组免 sudo），之后每次命令带 `YDOTOOL_SOCKET=/tmp/.ydotool_socket`：
+     - 按键：`ydotool key 106:1 106:0`（KEY_RIGHT=106，LEFT=105，ENTER=28，ESC=1，BTN_LEFT=272）；鼠标左键点击用 `ydotool key 272:1 272:0`（不要用 `ydotool click 0x110`）；
+     - 打字：`ydotool type -d 25 -- "文本"`（本机旧版只认短参数 `-d` 不认 `--delay`，且字符串前加 `--`）；
+     - 相对移动：`ydotool mousemove -- -100 -20`（**负数参数前必须加 `--`**，否则被当成选项报错）；
+     - 滚轮：`ydotool mousemove -w -- 0 -8`（向下滚为负，向上滚回顶用正数大值如 `0 30`）；
+  3. **截图用 KWin 内部 `ScreenShot2`，不要用 `spectacle`**：本机 `spectacle -f` 与连续调用的 `-a` 都会偶发 `core dumped` 崩溃；`wtype` 亦不可用。已验证稳定方案：用 KWin 一次性 script（`qdbus6 org.kde.KWin /Scripting loadScript <file>` + `start`，在 script 里 `console.info("QMGEOMJSON " + JSON.stringify({handle:String(w.internalId), x:..., y:..., w:..., h:..., cx:Math.round(workspace.cursorPos.x), cy:...}))` 从 `journalctl --user --since "5 seconds ago" --no-pager` 读回）拿窗口 `internalId` 和 `frameGeometry` 与光标坐标；再用 Python `gi.repository.Gio` 调 `org.kde.KWin.ScreenShot2` 的 `CaptureWindow`（D-Bus 路径 `/org/kde/KWin/ScreenShot2`、接口 `org.kde.KWin.ScreenShot2`，参数用 `GLib.Variant.parse(GLib.VariantType.new('(sa{sv}h)'), "('<handle>', {'include-decoration': <true>}, 0)")` 传管道写端 `os.dup(w_fd)`，`call_with_unix_fd_list_sync(name, path, iface, 'CaptureWindow', params, None, 0, 10000, fd_list, None)` 注意第 9 参才是 `fd_list`），读回的是 **raw RGBA 像素**（元数据含 width/height/stride/scale，用 `PIL.Image.frombytes('RGBA', (w,h), raw, 'raw', 'RGBA', stride)` 转 PNG 保存），用 `select` 带超时读管道防 EOF 卡死。**不弹任何截图窗口、不怕遮挡、颜色准确**；
+  4. **精准点击坐标映射（已验证误差 ≤1px）**：`CaptureWindow` 截图含四周各 20 逻辑像素阴影边距，截图物理像素 `(px, py)` 对应屏幕逻辑坐标 `sx = frameGeometry.x - 20 + px / scale`、`sy = frameGeometry.y - 20 + py / scale`（scale 通常 1.5）。移动鼠标时用闭环：循环读 `workspace.cursorPos`（记为 `cx, cy`）计算与目标差值 `dx=tx-cx, dy=ty-cy`，`ydotool mousemove -- dx dy` 迭代至 `|dx|,|dy|<=1` 再 `ydotool key 272:1 272:0` 点击；
+  5. **读运行中 localStorage 数据**：文件在 `~/.local/share/com.qimen.yinpan/localstorage/tauri_localhost_0.localstorage`（WAL 模式；不确定时遍历 WebKit 进程 `/proc/<pid>/fd` 找 `.localstorage` 链接）。把 `.localstorage`、`-wal`、`-shm` 三个文件拷到 `/tmp` 副本后用 `sqlite3` 查询（value 为 UTF-16LE bytes 用 `.decode('utf-16le')`）；**清理测试数据必须在 App 退出后用 sqlite3 删除测试 key 再重启 App**，否则会被 WebKit 内存回写覆盖。测试结束务必清理自己创建的测试存档与 `~/Documents/qimen/backups.json` 测试备份，勿动用户其它数据。
+- **进程清理铁律**：只按 `/proc/<pid>/cmdline` 的 `argv[0]` 精确路径匹配并排除自身/父进程，绝不用 `pkill -f` 或整段 cmdline 子串匹配杀进程。
 
-### iDroid 手机端 ARM64 macOS 调研与远程连接指南（用户 2026-12-31 提供真机环境并实测确认在跑 macOS）
+## iDroid 手机端 ARM64 macOS 调研与远程连接指南（用户 2026-12-31 提供真机环境并实测确认在跑 macOS）
 
 - **定位（为什么这就是我们要的 ARM 环境）**：用户手机中已安装 iDroid 并成功运行 **ARM64 macOS 且开启了硬件加速**（Metal 经 `metal2vulkan` 走手机 GPU）。iDroid 是 KernelSU 作者 weishu（tiann）的开源项目：**不是模拟器也不是 hypervisor 硬件虚拟机**，而是用自研 `ikernel`（seccomp 拦截系统调用 + 模拟 Mach IPC / IOKit）让 Apple 未修改的 **arm64** 二进制直接跑在 **ARM64 安卓手机 CPU** 上（原生执行速度）。来源：[官方 README](https://github.com/tiann/iDroid) 与 [docs/architecture.md](https://github.com/tiann/iDroid/blob/main/docs/architecture.md)。
 - **用户手机实测现状（只读探测，未动手机界面与排盘包）**：

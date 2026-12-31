@@ -332,3 +332,80 @@ test('_importJSON 端到端: 恶意备份经 DOM 清洗与白名单过滤入库,
   assert.ok((w.document.getElementById('panWrap').textContent || '').length > 20, '回放盘面内容完整非白屏');
   assert.equal(w.localStorage.getItem('qimen_errlog'), null, '端到端导入回放全程零内部错误');
 });
+
+test('回放时金口诀面板开着则按回放盘原地重绘(不残留上一张旧盘时间), 非时盘回放自动关闭干净', async (t) => {
+  const dom = makeAppDom();
+  const w = dom.window;
+  t.after(() => { try { w.localStorage.removeItem('qimen_errlog'); w.localStorage.removeItem('qimen_saved'); } catch {} try { w.close(); } catch {} });
+  await sleep(180);
+  w.localStorage.removeItem('qimen_saved');
+  w.__debug.setPanType(1);
+
+  // 1. 时盘 A(2025-05-18 14:30)开启金口诀并保存
+  setTime(w, 2025, 5, 18, 14, 30);
+  w.__debug.doPan();
+  await sleep(80);
+  w.__debug.toggleJinKouJue(true);
+  await sleep(50);
+  const jkBeforeA = w.document.getElementById('jinkoujueDIV');
+  assert.ok(jkBeforeA && jkBeforeA.style.display === 'block');
+  assert.ok(jkBeforeA.textContent.includes('2025') && jkBeforeA.textContent.includes('5月18日'), 'A 盘金口诀显示 A 的日期');
+
+  w.document.getElementById('barSaveBtn').click();
+  await sleep(30);
+  w.document.getElementById('sheetSaveName').value = '金口诀回放A';
+  w.document.getElementById('sheetSaveBtn').click();
+  await sleep(80);
+
+  // 2. 换成时盘 B(2024-11-02 21:15): 金口诀面板仍为开启状态且显示 B 的时间
+  setTime(w, 2024, 11, 2, 21, 15);
+  w.__debug.doPan();
+  await sleep(80);
+  w.__debug.toggleJinKouJue(true);
+  await sleep(50);
+  assert.ok(w.document.getElementById('jinkoujueDIV').textContent.includes('11月02日'), '切换 B 后金口诀面板显示 B 的 11月02日');
+
+  // 3. 回放 A: 金口诀面板应保持开着但内容已刷新为 A 的时间(不再残留 B 的 11月02日), 且无自动滚屏干扰
+  await sleep(360);
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(60);
+  w.document.querySelector('#sheetHistoryList .sheetLoadBtn').click();
+  await sleep(150);
+  const jkAfter = w.document.getElementById('jinkoujueDIV');
+  assert.ok(jkAfter && jkAfter.style.display === 'block', '回放时盘 A 后金口诀面板保持开启(用户正在看金口诀无需重开)');
+  assert.ok(jkAfter.textContent.includes('5月18日'), '金口诀面板已按回放盘 A 重绘显示 5月18日: ' + jkAfter.textContent.slice(0, 80));
+  assert.ok(!jkAfter.textContent.includes('11月02日'), '金口诀面板不再残留旧盘 B 的 11月02日时间');
+  assert.equal(w.document.querySelectorAll('#jinkoujueDIV #jkNumInp').length, 1, '先起法输入框全局唯一');
+
+  // 4. 再切到不支持金口诀的盘型场景回放(例如山向或刻盘按主规则 pt!==1 关闭):
+  // 直接保存一张刻盘存档后回放, 断言金口诀被干净关闭且按钮不高亮
+  w.document.querySelector('input[name="panType"][value="2"]').click();
+  await sleep(80);
+  setTime(w, 2024, 12, 25, 10, 30);
+  w.__debug.doPan();
+  await sleep(60);
+  w.document.getElementById('barSaveBtn').click();
+  await sleep(30);
+  w.document.getElementById('sheetSaveName').value = '刻盘B';
+  w.document.getElementById('sheetSaveBtn').click();
+  await sleep(80);
+  // 此时在刻盘(2)下手动开启金口诀(非标准但模拟残留 DOM 开着的情况)或直接打开后再回放
+  // 先切回时盘打开金口诀, 再回放刚才保存的刻盘(回放会把 panType 切为 2, 触发非时盘关闭分支)
+  w.document.querySelector('input[name="panType"][value="1"]').click();
+  await sleep(80);
+  w.__debug.toggleJinKouJue(true);
+  await sleep(50);
+  assert.equal(w.document.getElementById('jinkoujueDIV')?.style.display, 'block', '回切时盘并打开金口诀');
+  await sleep(360);
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(60);
+  // 列表 unshift 最新在前: idx 0 是刚存的刻盘B
+  w.document.querySelector('#sheetFilters [data-mode=""]').click();
+  await sleep(20);
+  w.document.querySelector('#sheetHistoryList .sheetLoadBtn[data-idx="0"]').click();
+  await sleep(150);
+  assert.equal(w.document.querySelector('input[name="panType"]:checked')?.value, '2', '回放刻盘 B 已切到刻盘');
+  assert.equal(w.document.getElementById('jinkoujueDIV')?.style.display ?? 'none', 'none', '回放到非时盘(刻盘)时金口诀面板被干净关闭不残留旧盘');
+  assert.equal(w.localStorage.getItem('qimen_errlog'), null, '全程零内部错误日志');
+});
+

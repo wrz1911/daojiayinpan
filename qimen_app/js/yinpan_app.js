@@ -526,6 +526,7 @@ const _storagePanel = createStoragePanel({
   getSaveMode: () => _saveMode,
   getXju, setXju,
   syncReplayState: createReplaySync({ getTime: () => ({ Y, M, D, hr, mn }), getPanType: () => panType, renderPan, getXpRecord, shenFull: SHEN, xingFull: XING, menFull: MEN }),
+  onReplayAuxSync: () => { const jkOpen = _jkPanel && _jkPanel.isOpen(); if (jkOpen) { if (panType === 1) _jkPanel.refresh(); else _closeJinKouPanel(); } const xj = document.getElementById('xiangjuDIV'); if (xj) xj.style.display = 'none'; },
   getMlVals: () => _mlVals,
   setMlVals: (v) => { _mlVals = v; },
   getXpRecord, restoreXp,

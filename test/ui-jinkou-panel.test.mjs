@@ -77,8 +77,9 @@ test('金口诀面板: 点宫/报数局部刷新保持节点引用, radio 委托
   await sleep(20);
   const numInpAfter = w.document.getElementById('jkNumInp');
   assert.equal(w.document.getElementById('jkAdvNum'), advBoxBefore, '输入报数只刷新 #jkAdvNum 内部而不动外层容器');
-  assert.equal(numInpAfter.value, '15', '重绘后输入框保留已输入报数 15');
-  assert.equal(w.document.activeElement, numInpAfter, '重绘后焦点已手动恢复到新输入框(原防失焦机制)');
+  assert.equal(numInpAfter, numInp, '报数输入绝不销毁重建输入框节点(根治真机连续打字吞首字符 bug)');
+  assert.equal(numInpAfter.value, '15', '输入框保留已输入报数 15');
+  assert.equal(w.document.activeElement, numInpAfter, '输入框持续持有焦点不丢失');
   assert.ok(w.document.getElementById('jkAdvNum').innerHTML.includes('人元法'), '报数 15 起出人元法结果');
 
   // 防双层同名 ID 嵌套回归: 初始/报数后/点选宫后 #jkAdvNum 恒为单层且 DOM 全局唯一
