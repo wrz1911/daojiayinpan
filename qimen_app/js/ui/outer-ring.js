@@ -12,7 +12,7 @@
 import { QM } from '../core/constants.js';
 import { buildXuanNvMap, buildXuanNv4Map } from '../core/aux-deities.js';
 import { rotatePalaces, recalcPalaceMarks } from '../core/palace-rules.js';
-import { buildPaipanGrid, colorSpan, anGanColor } from './grid-view.js';
+import { buildPaipanGrid, colorSpan, anGanColor, wxSpan } from './grid-view.js';
 import { syncPanRowHeights } from './grid-align.js';
 import { scheduleGentleScroll, scrollBehavior } from './gentle-scroll.js';
 import { showJinKouHelp, showXuanNvHelp } from './help-dialog.js';
@@ -189,10 +189,16 @@ export function tianmenDihu() {
         // 建除: 时支起建, 顺时针
         jc = JIANCHU[offsetMJ];
       }
+      // 末字为地支(如「神后子」的地支「子」): 只给地支配五行色(复用现有 wxSpan/wx-* 变量), 月将神名与建除(cx-theme)颜色不动
+      const lastCh = fullName ? fullName.slice(-1) : '';
+      const hasZhi = ZHI12.includes(lastCh);
+      const shenName = hasZhi ? fullName.slice(0, -1) : fullName;
+      const zhiHtml = hasZhi ? wxSpan(lastCh) : '';
       if (wpVertical[wp]) {
-        el2.innerHTML = fullName.split('').join('<br>')+'<br><span class="cx-theme">'+jc+'</span>';
+        const shenV = shenName ? (shenName.split('').join('<br>') + '<br>') : '';
+        el2.innerHTML = shenV + zhiHtml + '<br><span class="cx-theme">'+jc+'</span>';
       } else {
-        el2.innerHTML = fullName+'<span class="cx-theme">'+jc+'</span>';
+        el2.innerHTML = shenName + zhiHtml + '<span class="cx-theme">'+jc+'</span>';
         el2.style.whiteSpace = 'nowrap';
       }
       el2.style.fontSize = '12px';

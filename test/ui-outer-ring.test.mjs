@@ -44,6 +44,17 @@ test('外圈互斥开关: 天门地户/神将/玄女互斥清场, 长生独立, 
   assert.equal(isOn('btn3'), true);
   const tmdhWp = wpText();
   assert.ok(tmdhWp.length > 0, '天门地户外圈非空');
+  // 天门地户外圈地支配五行色: 每格外圈有且仅有 1 个 wx-* 五行 span 且为地支, 月将神名(前2字)不染色, 建除保留 cx-theme
+  const WX_OF_ZHI = { 子: 'shui', 亥: 'shui', 寅: 'mu', 卯: 'mu', 巳: 'huo', 午: 'huo', 申: 'jin', 酉: 'jin', 辰: 'tu', 戌: 'tu', 丑: 'tu', 未: 'tu' };
+  for (let wp = 1; wp <= 12; wp++) {
+    const box = w.document.getElementById('waipan' + wp);
+    const wxSpans = Array.from(box.querySelectorAll('span')).filter(sp => /^wx-(mu|huo|tu|jin|shui)$/.test(sp.className));
+    assert.equal(wxSpans.length, 1, 'waipan' + wp + ' 恰有 1 个五行色字(地支)');
+    const zhi = wxSpans[0].textContent;
+    assert.ok(WX_OF_ZHI[zhi], '染色字是十二地支之一: ' + zhi);
+    assert.equal(wxSpans[0].className, 'wx-' + WX_OF_ZHI[zhi], '地支「' + zhi + '」五行类正确');
+    assert.ok(box.querySelector('span.cx-theme'), '建除字保留 cx-theme 玉青色不受影响');
+  }
 
   // 2. 切到年神将(#btn4): 天门地户被顶掉
   w.document.getElementById('btn4').click();
