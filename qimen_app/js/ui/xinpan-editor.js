@@ -7,6 +7,7 @@
 import { xpBuildFw } from '../core/xinpan-engine.js';
 import { pushDismissLayer } from './dismiss-stack.js';
 import { playDialogExit } from './motion.js';
+import { lightTap } from './haptics.js';
 
 const GONG_NAMES = {1:'坎',2:'坤',3:'震',4:'巽',6:'乾',7:'兑',8:'艮',9:'离'};
 
@@ -46,17 +47,20 @@ function openJuSelect(gan) {
   document.body.appendChild(dlg);
   let popJu = null;
   const closeJu = () => {
+    lightTap();
     if (popJu) { popJu(); popJu = null; }
     playDialogExit(dlg, () => { if (dlg.parentNode) dlg.parentNode.removeChild(dlg); });
   };
   popJu = pushDismissLayer(closeJu, () => !!dlg.parentNode);
 
   document.getElementById('xpJuBtn2').addEventListener('click', () => {
+    lightTap();
     setCalcJu(yinYangLabel + '2局');
     getXpData()[2].di2 = jiGan2;
     closeJu();
   });
   document.getElementById('xpJuBtn5').addEventListener('click', () => {
+    lightTap();
     setCalcJu(yinYangLabel + '5局');
     getXpData()[2].di = kunGan5;
     getXpData()[2].di2 = gan;
@@ -66,14 +70,24 @@ function openJuSelect(gan) {
 }
 
 let _editorLayerPop = null;
+let _editorCloseToken = 0;
+
 function closeEditorOverlay(overlay) {
   if (_editorLayerPop) { const pop = _editorLayerPop; _editorLayerPop = null; pop(); }
-  overlay.style.display = 'none';
   setEditGong(0);
   onRerender();
+  lightTap();
+  // 统一柔和退场 + 序号令牌防竞态: 若用户在退场途中立即重开另一宫, 旧退场 Promise/兜底 timer 回调因 token 过期直接作废,
+  // 不会把刚重开的编辑器误设为 display:none; jsdom/reduced-motion 无动画时同步设 display='none'
+  const myToken = ++_editorCloseToken;
+  playDialogExit(overlay, () => {
+    if (myToken !== _editorCloseToken) return;
+    overlay.style.display = 'none';
+  }, 160);
 }
 
 function open(g) {
+	  _editorCloseToken++;
 	  setEditGong(g);
 	  const xpData = getXpData();
 	  let d = xpData[g] || {};
@@ -115,6 +129,11 @@ function open(g) {
 	  h += '</div>';
 
 	  overlay.innerHTML = h;
+	  // 上次 playDialogExit 以 fill:'forwards' 停在 opacity:0, 单例重开前必须取消残留填充动画并恢复 pointer-events
+	  if (typeof overlay.getAnimations === 'function') {
+	    overlay.getAnimations().forEach(a => { try { a.cancel(); } catch { /* 忽略单动画取消异常 */ } });
+	  }
+	  overlay.style.pointerEvents = '';
 	  overlay.style.display = 'flex';
 	  if (_editorLayerPop) { _editorLayerPop(); _editorLayerPop = null; }
 	  _editorLayerPop = pushDismissLayer(() => closeEditorOverlay(overlay), () => overlay.style.display === 'flex');
@@ -126,9 +145,13 @@ function open(g) {
 	    if (!btn || !card.contains(btn)) return;
 	    let catKey = btn.getAttribute('data-cat');
 	    let val = btn.getAttribute('data-val');
-	    if (!catKey || val === null) return;
+    if (!catKey || val === null) return;
+    lightTap();
+    if (typeof btn.animate === 'function') {
+      try { btn.animate([{ transform: 'scale(0.92)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'cubic-bezier(0.22,1,0.36,1)' }); } catch { /* 忽略动效异常 */ }
+    }
 
-	    // 设置数据
+    // 设置数据
 	    getXpManual()[g] = true;
 	    xpData[g][catKey] = val;
 	    d[catKey] = val;

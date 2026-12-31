@@ -57,3 +57,91 @@ test('心盘填入锚点五要素并自动推算: 非空全名映射/暗干/宫�
   assert.ok(men4El && men4El.textContent.trim().length === 1, `宫4门 DOM 显示单字简写(实际 "${men4El && men4El.textContent}")`);
   w.close();
 });
+
+test('心盘编辑器与坤2选局二级弹窗: 返回键先关选局再关编辑器, CSS 层级严格递进高于底栏', async () => {
+  const cssText = fs.readFileSync(path.join(ROOT, 'qimen_app/css/yinpan_app.css'), 'utf8');
+  const juZ = Number((cssText.match(/#xpJuSelect\s*\{\s*z-index:(\d+)\s*!important/) || [])[1]);
+  const blockZ = Number((cssText.match(/#aboutDlg, #jkHelpDlg, #xnHelpDlg, #xpOverlay,[\s\S]*?z-index:(\d+)\s*!important/) || [])[1]);
+  assert.ok(blockZ > 9999 && juZ > blockZ, `CSS 中编辑器层级(${blockZ})高于底栏(9999)、坤2选局层级(${juZ})高于编辑器`);
+
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.alert = () => {};
+  w.eval(bundle);
+  await sleep(150);
+
+  w.__debug.setPanType(3);
+  w.__debug.doPan();
+  await sleep(80);
+  const td2 = Array.from(w.document.querySelectorAll('td#gong2')).find((el) => !el.closest('#yixinghuandouDIV'));
+  td2.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  const ov = w.document.getElementById('xpOverlay');
+  assert.equal(ov.style.display, 'flex', '坤2心盘编辑器打开');
+
+  // 选择地盘干「戊」触发坤2选局二级弹窗
+  ov.querySelector('span[data-cat="di"][data-val="戊"]').click();
+  const ju = w.document.getElementById('xpJuSelect');
+  assert.ok(ju, '坤2地盘戊弹出选局二级弹窗');
+
+  // 第一次返回只关顶层坤2选局
+  assert.equal(w.__uiHandleBack(), true);
+  assert.ok(!w.document.getElementById('xpJuSelect'), '第一次返回关闭坤2选局');
+  assert.equal(ov.style.display, 'flex', '第一次返回后底层心盘编辑器仍保持打开');
+
+  // 第二次返回再关心盘编辑器(走 playDialogExit, jsdom 下同步 display='none')
+  assert.equal(w.__uiHandleBack(), true);
+  assert.equal(ov.style.display, 'none', '第二次返回关闭心盘编辑器');
+  w.localStorage.removeItem('qimen_errlog');
+  w.close();
+});
+
+
+test('心盘编辑器 WAAPI 退场竞态: 关闭后立即重开另一宫, 旧动画微任务与兜底回调不得隐藏新窗口', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.alert = () => {};
+  // 模拟真实浏览器 WAAPI: cancel() 时异步(microtask)reject finished promise(模拟旧回调延迟触发)
+  w.HTMLElement.prototype.animate = function () {
+    let rej;
+    const finished = new Promise((_, r) => { rej = r; });
+    return { finished, cancel() { setTimeout(() => rej(new Error('AbortError')), 5); } };
+  };
+  w.eval(bundle);
+  await sleep(150);
+
+  w.__debug.setPanType(3);
+  w.__debug.doPan();
+  await sleep(80);
+  const clickGong = (g) => {
+    const td = Array.from(w.document.querySelectorAll('td#gong' + g)).find((el) => !el.closest('#yixinghuandouDIV'));
+    td.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  };
+  clickGong(2);
+  await sleep(20);
+  const ov = w.document.getElementById('xpOverlay');
+  assert.equal(ov.style.display, 'flex');
+
+  // 关闭后立即重开宫9
+  w.document.getElementById('xpCloseBtn').click();
+  clickGong(9);
+  await sleep(400); // 跨越所有旧动画 reject 微任务与 setTimeout 兜底时刻
+
+  assert.equal(ov.style.display, 'flex', '旧退场动画回调不得把重开的编辑器隐藏');
+  assert.ok(w.document.getElementById('xpEditorCard').textContent.includes('离宫 编辑'), '当前显示的是后打开的离9宫编辑器');
+  w.localStorage.removeItem('qimen_errlog');
+  w.close();
+});

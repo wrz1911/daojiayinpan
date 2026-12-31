@@ -1536,6 +1536,27 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   box-shadow:0 0 0 3px rgba(13,194,179,0.14) !important;
   outline:none !important;
 }
+
+/* 心盘编辑器内部符号按钮: 颜色平滑过渡、按压微缩与选中胶囊微光(原有玻璃遮罩与 z-index:10005/10006 规则已齐备不重复定义) */
+#xpEditorCard .xp-btn{
+  transition:background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .2s ease;
+}
+#xpEditorCard .xp-btn:active{ transform:scale(0.94); }
+#xpEditorCard .xp-btn[style*="--c-btn-bg"]{
+  box-shadow:0 3px 10px rgba(13, 194, 179, 0.26);
+  font-weight:600;
+}
+#xpAutoFillBtn{
+  box-shadow:0 4px 14px rgba(47, 111, 104, 0.24);
+  transition:transform .14s ease, box-shadow .2s ease;
+}
+#xpAutoFillBtn:active{ transform:scale(0.97); }
+#xpCloseBtn{
+  display:inline-block; margin-top:4px; padding:6px 22px; border-radius:999px;
+  background:var(--c-gray-bg); color:var(--c-text-2) !important;
+}
+#xpJuBtn2, #xpJuBtn5{ transition:transform .14s ease, box-shadow .2s ease; }
+#xpJuBtn2:active, #xpJuBtn5:active{ transform:scale(0.97); }
 /* 穿壬/命理面板内的下拉框与输入框统一为精致细青边小圆角(压过内联样式, 不碰文字颜色) */
 #crInputs select, #mlInputs select, #mlInputs input{
   border:1px solid color-mix(in srgb, var(--c-theme) 28%, var(--c-border)) !important;
