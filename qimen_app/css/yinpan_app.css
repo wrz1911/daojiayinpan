@@ -1557,6 +1557,52 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 }
 #xpJuBtn2, #xpJuBtn5{ transition:transform .14s ease, box-shadow .2s ease; }
 #xpJuBtn2:active, #xpJuBtn5:active{ transform:scale(0.97); }
+
+/* 上局/下局现代分段控件(Segmented Control): 左右各占满半宽消除中间「|」死区, 按哪半边亮哪半边(外层不整组缩闪) */
+#btnTable1 .btn.pan-step-group, #btnTable2 .btn.pan-step-group, #btnTable3 .btn.pan-step-group, .btn.pan-step-group{
+  display:flex !important;
+  align-items:center;
+  justify-content:stretch;
+  padding:3px 4px !important;
+  gap:0;
+}
+#btnTable1 .btn.pan-step-group:active, #btnTable2 .btn.pan-step-group:active, #btnTable3 .btn.pan-step-group:active, .btn.pan-step-group:active{
+  transform:none !important;
+  filter:none !important;
+}
+.pan-step-group #preBtn, .pan-step-group #nextBtn{
+  float:none !important;
+  margin:0 !important;
+  flex:1 1 0;
+  min-width:0;
+  display:block;
+  box-sizing:border-box;
+  padding:3px 0 !important;
+  border-radius:8px !important;
+  text-align:center;
+  position:relative;
+  line-height:1.35;
+  user-select:none;
+  transition:background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.pan-step-group #preBtn::after{
+  content:""; position:absolute; right:-1px; top:18%; bottom:18%; width:1px; pointer-events:none;
+  background:color-mix(in srgb, var(--c-theme) 32%, rgba(222,173,104,0.38));
+  transition:opacity .18s ease;
+}
+.pan-step-group #preBtn:active, .pan-step-group #nextBtn:active,
+.pan-step-group #preBtn.qp-repeating, .pan-step-group #nextBtn.qp-repeating{
+  background-color:color-mix(in srgb, var(--c-theme) 24%, var(--c-bg));
+  color:var(--c-theme) !important;
+  box-shadow:inset 0 0 0 1px rgba(13, 194, 179, 0.30), 0 2px 6px rgba(13, 194, 179, 0.12);
+}
+.pan-step-group #preBtn:active::after, .pan-step-group #nextBtn:active::after{ opacity:0; }
+@media (hover:hover) and (pointer:fine){
+  .pan-step-group #preBtn:hover, .pan-step-group #nextBtn:hover{
+    background-color:color-mix(in srgb, var(--c-theme) 11%, var(--c-btn-gray, var(--c-bg)));
+    color:var(--c-theme);
+  }
+}
 /* 穿壬/命理面板内的下拉框与输入框统一为精致细青边小圆角(压过内联样式, 不碰文字颜色) */
 #crInputs select, #mlInputs select, #mlInputs input{
   border:1px solid color-mix(in srgb, var(--c-theme) 28%, var(--c-border)) !important;

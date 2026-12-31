@@ -433,7 +433,7 @@ function renderPan(engineData) {
     '<TD><div class="btn" id="btn1">移星换斗</div></TD>' +
     '<TD><div class="btn" id="btn3">天门地户</div></TD>' +
     '<TD><div class="btn" id="btn2">长生状态</div></TD>' +
-    '<TD><div class="btn"><span id="preBtn">上局</span>|<span id="nextBtn">下局</span></div></TD>' +
+    '<TD><div class="btn pan-step-group"><span id="preBtn">上局</span><span id="nextBtn">下局</span></div></TD>' +
     '</TR></TABLE>' +
     // 刻盘用不到年月日时神将(多了刻柱, 神将只按年月日时四支取, 排出来没有意义)
     (panType===2 ? '' :
