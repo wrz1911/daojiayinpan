@@ -10,7 +10,6 @@ import { buildPaipanGrid, colorSpan, wxSpan, anGanColor } from './grid-view.js';
 
 let _xjuDegSaved = '', _xjuYearSaved = '0';
 
-function needJsSquare() { return !(window.CSS && CSS.supports && CSS.supports('aspect-ratio','1 / 1')); }
 
 export function getXju() { return { deg: _xjuDegSaved, year: _xjuYearSaved }; }
 export function setXju(deg, year) { _xjuDegSaved = deg; _xjuYearSaved = year; }
@@ -78,8 +77,6 @@ div.innerHTML=ui+parts.join('');
   // Re-align after display: square gongs, row sync, and yinGan positions
   setTimeout(() => {
     div.querySelectorAll('.xj-pan').forEach(pan => {
-      // Square gongs
-      if(needJsSquare())[4,9,2,3,7,8,1,6].forEach(g => {let el=pan.querySelector('#gong'+g);if(el){let w=el.getBoundingClientRect().width;if(w>0)el.style.height=w+'px';}});
       // Row height sync
       let pRows=pan.querySelectorAll('#pan tr'),lRows=pan.querySelectorAll('#leftTable tr'),rRows=pan.querySelectorAll('#rightTable tr');
       for(let i=0;i<3&&i<pRows.length;i++){let rh=pRows[i].getBoundingClientRect().height;if(rh>0){if(lRows[i])lRows[i].style.height=rh+'px';if(rRows[i])rRows[i].style.height=rh+'px';}}

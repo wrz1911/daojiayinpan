@@ -14,6 +14,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,13 +29,28 @@ const { qimenChart } = await import('../qimen_app/js/core/qimen-engine.js');
 const { shanxiangChart, shanJuYinYang, getJu, getIsYin, getHuangQuanFull, SHAN_XIANG_DATA } = await import('../qimen_app/js/core/shanxiang-engine.js');
 
 // 加载旧引擎实现到独立 vm 沙箱作为「迁移前参照实现」做大规模随机对拍
+// 参照实现从冻结 git commit 读取(不依赖工作区旧文件是否仍在磁盘, 也不随工作区改动漂移);
+// SHA256 锁定与原测试直接读工作区文件时完全相同的参照字节。
+const LEGACY_REF_COMMIT = '17763ff8aaff02955883bdc1f12171c3ee8277d7';
+const LEGACY_SHA256 = {
+  'qimen_constants.js': '162431321ae9d8c641f94a034586ba12f13d697a45914f4ad40a074b45fe7551',
+  'qimen_engine_min.js': 'f6939cb22579e51d320732a328e19bf6ea91c4a6d125e53bde4b07b354fb3272',
+};
+function gitShowRef(relPath) {
+  return execFileSync('git', ['show', `${LEGACY_REF_COMMIT}:${relPath}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+}
 function loadLegacyEngine() {
   const sandbox = { Date, Math, JSON, console, Object, Array };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   for (const f of ['tyme4j-browser.js', 'qimen_constants.js', 'qimen_engine_min.js']) {
-    vm.runInContext(fs.readFileSync(path.join(JS_DIR, f), 'utf8'), sandbox, { filename: f });
+    const code = gitShowRef(`qimen_app/js/${f}`);
+    if (LEGACY_SHA256[f]) {
+      const digest = createHash('sha256').update(code, 'utf8').digest('hex');
+      assert.equal(digest, LEGACY_SHA256[f], `${f} 冻结基线 SHA256 必须与 rule_oracle.json 一致`);
+    }
+    vm.runInContext(code, sandbox, { filename: `${LEGACY_REF_COMMIT.slice(0, 7)}:${f}` });
   }
   return sandbox;
 }

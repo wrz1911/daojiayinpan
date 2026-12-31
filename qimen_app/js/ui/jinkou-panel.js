@@ -219,7 +219,7 @@ function toggleJinKouJue(noScroll) {
     div.style.display = 'none'; div.innerHTML = ''; _jkShow = false; syncToggleBtns(); return;
   }
   _bindJinKouDelegate(div);
-  _jkShow = true; syncToggleBtns(); _jkFitFont();
+  _jkShow = true; syncToggleBtns();
   try {
     const chart = jinkoujueChart(_jkOpts());
     if (!chart) throw new Error('起课失败');
@@ -485,23 +485,6 @@ function _closeJinKouPanel() {
   _jkShow = false; _jkDifen = -1; _jkDayNight = 0; _jkJiang = 1;
   _jkGuiren = 1; _jkNum = 0; _jkJiangZhi = -1; _jkDfType = 1;
 }
-
-/* 自适应字号 —— 不用 clamp()/vw: 部分 Android System WebView 版本不支持 clamp,
-   整条声明会失效并退回默认 16px, 导致中宫挤成一团(桌面浏览器正常)。
-   这里用 JS 按视口宽度算出像素值写进 CSS 变量, 所有环境表现一致。 */
-function _jkFitFont() {
-  try {
-    const w = document.documentElement.clientWidth || window.innerWidth || 400;
-    const cl = (lo, hi, v) => Math.max(lo, Math.min(hi, v));
-    document.documentElement.style.setProperty('--jk-fs', cl(9.5, 13.5, w * 0.0335).toFixed(1) + 'px');   // 中宫
-    document.documentElement.style.setProperty('--jk-if', cl(9.5, 13, w * 0.0305).toFixed(1) + 'px');     // 输入区
-    // 十二宫: 格子宽约为视口的 0.82/4, 字号随格子宽度缩放
-    document.documentElement.style.setProperty('--jk-cf', cl(8, 12, w * 0.205 * 0.135).toFixed(1) + 'px');
-  } catch (e) { logErr('jkFitFont', e && e.message); }
-}
-_jkFitFont();
-window.addEventListener('resize', _jkFitFont);
-window.addEventListener('orientationchange', _jkFitFont);
 
   function updateBaShen(palaces, isYin, zhiShiShort) {
     _diShenMap = buildDiBaShenMap(palaces, isYin);

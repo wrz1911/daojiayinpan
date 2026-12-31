@@ -3,7 +3,7 @@
  * 十二长生（长生状态）功能测试
  *
  * 1) 表级：10 干 × 8 宫 = 72 项（第三方无「甲」行，比 9 干 × 8 宫 = 72 项中的 72? 实为 9×8=72）
- *    本项目表：qimen_constants.js CHANGSHENG[gan][CS_IDX[g]]
+ *    本项目表：core/constants.js QM.CHANGSHENG[gan][CS_IDX[g]]
  *    第三方表：第三方排盘脚本 state() 内的局部表[gan][g]
  *    归一化：字序（养胎=胎养）、简称（临=临官/沐=沐浴/生=长生/旺=帝旺）
  *
@@ -14,6 +14,8 @@
  * 用法: node scripts/parity/test-changsheng.js [--verbose]
  */
 'use strict';
+
+const { initOursCore, getOursCore } = require('./ours-core');
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,11 +29,7 @@ const GONGS = [1, 2, 3, 4, 6, 7, 8, 9];
 
 // ---------------------------------------------------------------- 加载本项目表
 function loadOursTable() {
-  const ctx = { console };
-  ctx.window = ctx;
-  vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_constants.js'), 'utf8'), ctx, { filename: 'qimen_constants.js' });
-  return ctx.window.QM;
+  return getOursCore().QM;
 }
 
 // ---------------------------------------------------------------- 提取第三方表
@@ -151,7 +149,8 @@ function palaceTest(C, t) {
 }
 
 // ---------------------------------------------------------------- 主流程
-function main() {
+async function main() {
+  await initOursCore();
   const verbose = process.argv.includes('--verbose');
   const C = loadOursTable();
   const thirdT = loadThirdTable();
@@ -175,5 +174,5 @@ function main() {
   process.exitCode = tt.rows.length + bad > 0 ? 1 : 0;
 }
 
-if (require.main === module) main();
+if (require.main === module) main().catch((e) => { console.error(e); process.exitCode = 1; });
 module.exports = { tableTest, palaceTest, loadOursTable, loadThirdTable, norm };

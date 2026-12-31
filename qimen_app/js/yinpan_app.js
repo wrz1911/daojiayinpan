@@ -14,7 +14,7 @@ import { createJinKouPanel } from './ui/jinkou-panel.js';
 import * as _outerRing from './ui/outer-ring.js';
 import { initXinpanPanel, clearXinpan, openXinpanEditor, resetXinpanBg, hasXpBgPalaces, applyXpBgResult, getXpRecord, restoreXp } from './ui/xinpan-panel.js';
 import { toggleXiangJu as _toggleXiangJu, getXju, setXju, clearXjuDegSaved } from './ui/xiangju-panel.js';
-import { fixYinGanAlign, scheduleYinGanAlign, shanXiangDegKey, needJsSquare } from './ui/grid-align.js';
+import { fixYinGanAlign, scheduleYinGanAlign, shanXiangDegKey } from './ui/grid-align.js';
 import { showAbout } from './ui/about-dialog.js';
 import { renderBottomBar } from './ui/bottom-bar.js';
 import { initKeyShortcuts, initWideCenter } from './ui/desktop-enhancements.js';
@@ -755,12 +755,6 @@ function doChuanRen(){
       let crW=document.querySelector('.cr-grid-wrap');if(!crW)return;
       let pans=crW.querySelectorAll('#pan');if(!pans.length)return;
       let pan=pans[0];
-      // 1. 正方化宫格: 批量读宽度再批量写高度, 避免读写交替强制布局
-      let gongs = Array.from(pan.querySelectorAll('[id^=gong]'));
-      if(needJsSquare()){
-        let widths = gongs.map(el => el.getBoundingClientRect().width);
-        gongs.forEach((el, i) => { let w = widths[i]; if (w > 0) el.style.height = w + 'px'; });
-      }
 // 2. 阴干移入宫内, 隐藏外圈yinGan
       pan.querySelectorAll('[id^="gong"]').forEach(go => {
         let g=parseInt(go.id.replace('gong',''));if(g===5)return;

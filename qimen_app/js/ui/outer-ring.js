@@ -39,7 +39,6 @@ function _sizhuObj() { return _deps.getSizhuObj(); }
 function _yueJiang() { return _deps.getYueJiang(); }
 function _shiZhi() { return _deps.getShiZhi(); }
 function _isYin() { return _deps.getIsYin(); }
-function needJsSquare() { return !(window.CSS && CSS.supports && CSS.supports('aspect-ratio','1 / 1')); }
 
 export function initOuterRing(deps) { _deps = deps || {}; }
 
@@ -117,11 +116,6 @@ export function showYixing() {
 	    let contents = div.querySelectorAll('#content');
 	    for(let ti = 0; ti < contents.length; ti++) {
 	      let ct = contents[ti];
-	      // 宫格正方形
-	      if (needJsSquare()) [4,9,2,3,7,8,1,6].forEach(g => {
-	        let el = ct.querySelector('#gong'+g);
-	        if (el) { let w = el.getBoundingClientRect().width; if (w > 0) el.style.height = w + 'px'; }
-	      });
 	      // 行高同步
 	      let yxTR = ct.querySelectorAll('#pan tr');
 	      let yL = ct.querySelectorAll('#rightTable tr');

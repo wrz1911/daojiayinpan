@@ -16,7 +16,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { runOurs, runThird, compare, cases, stripTags } = require('./run-parity');
+const { runOurs, runThird, compare, cases, stripTags, initOursCore } = require('./run-parity');
+const { getOursCore } = require('./ours-core');
 
 const ROOT = path.resolve(__dirname, '../..');
 const THIRD_SX = process.env.QIMEN_THIRD_SHANXIANG_JS || '';
@@ -71,15 +72,7 @@ function runSxThird({ year, deg }) {
 
 // ---------------------------------------------------------------- 山向（本项目）
 function runSxOurs({ year, deg }) {
-  const ctx = { console, setTimeout, clearTimeout, Date, Math, JSON, parseInt, parseFloat, isNaN, isFinite, String, Number, Boolean, Array, Object, RegExp, Error, Promise };
-  ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
-  ctx.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-  ctx.document = { getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }), querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {}, body: { classList: { add() {}, remove() {} }, appendChild() {} } };
-  vm.createContext(ctx);
-  const load = (f) => vm.runInContext(fs.readFileSync(path.join(ROOT, 'qimen_app/js', f), 'utf8'), ctx, { filename: f });
-  load('tyme4j-browser.js'); ctx.tyme4j = ctx.tyme;
-  load('qimen_constants.js'); load('qimen_engine_min.js');
-  const items = ctx.window.shanxiangChart(deg, year);
+  const items = getOursCore().shanxiangChart(deg, year);
   const du = Math.floor(((deg % 360) + 360) % 360 / 5);
   const it = items.find((x) => x.degStart === du * 5) || items[6];
   const palaces = {};
@@ -192,15 +185,7 @@ function runCrThird(t, input) {
 }
 
 function runCrOurs(t) {
-  const ctx = { console, setTimeout, clearTimeout, Date, Math, JSON, parseInt, parseFloat, isNaN, isFinite, String, Number, Boolean, Array, Object, RegExp, Error, Promise };
-  ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
-  ctx.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-  ctx.document = { getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }), querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {}, body: { classList: { add() {}, remove() {} }, appendChild() {} } };
-  vm.createContext(ctx);
-  const load = (f) => vm.runInContext(fs.readFileSync(path.join(ROOT, 'qimen_app/js', f), 'utf8'), ctx, { filename: f });
-  load('tyme4j-browser.js'); ctx.tyme4j = ctx.tyme;
-  for (const f of ['qimen_constants.js', 'qimen_engine_min.js', 'qimen_chuanren.js']) load(f);
-  const d = ctx.window.chuanRenChart({ year: t.year, month: t.month, day: t.day, hour: t.hour, minute: t.minute });
+  const d = getOursCore().chuanRenChart({ year: t.year, month: t.month, day: t.day, hour: t.hour, minute: t.minute });
   const palaces = {};
   const qr = d.qr || {};
   for (let i = 1; i <= 9; i++) {
@@ -276,15 +261,7 @@ function runMlThird(t, input) {
 }
 
 function runMlOurs(t, gender) {
-  const ctx = { console, setTimeout, clearTimeout, Date, Math, JSON, parseInt, parseFloat, isNaN, isFinite, String, Number, Boolean, Array, Object, RegExp, Error, Promise };
-  ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
-  ctx.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-  ctx.document = { getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }), querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {}, body: { classList: { add() {}, remove() {} }, appendChild() {} } };
-  vm.createContext(ctx);
-  const load = (f) => vm.runInContext(fs.readFileSync(path.join(ROOT, 'qimen_app/js', f), 'utf8'), ctx, { filename: f });
-  load('tyme4j-browser.js'); ctx.tyme4j = ctx.tyme;
-  for (const f of ['qimen_constants.js', 'qimen_engine_min.js', 'qimen_mingli.js']) load(f);
-  const d = ctx.window.mingliChart({ year: t.year, month: t.month, day: t.day, hour: t.hour, minute: t.minute, gender: gender || '男' });
+  const d = getOursCore().mingliChart({ year: t.year, month: t.month, day: t.day, hour: t.hour, minute: t.minute, gender: gender || '男', nowYear: new Date().getFullYear() });
   const qr = d.qr || {};
   const palaces = {};
   for (let i = 1; i <= 9; i++) {
@@ -320,7 +297,8 @@ function compareMl(base, other) {
 }
 
 // ---------------------------------------------------------------- 主流程
-function main() {
+async function main() {
+  await initOursCore();
   const args = process.argv.slice(2);
   const verbose = args.includes('--verbose');
   const jsonOut = args.includes('--json');
@@ -395,5 +373,5 @@ function main() {
   console.log('\n跳过: 心盘（第三方无对应引擎，无基准）');
 }
 
-if (require.main === module) main();
+if (require.main === module) main().catch((e) => { console.error(e); process.exitCode = 1; });
 module.exports = { runSxOurs, runSxThird, compareSx };

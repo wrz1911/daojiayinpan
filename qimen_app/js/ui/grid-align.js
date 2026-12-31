@@ -1,10 +1,8 @@
 /**
  * 宫位阴干对齐与量宽回写工具 —— UI 层 ESM 模块(第二阶段第 23 轮)
- * 由 yinpan_app.js 迁出 shanXiangDegKey / scheduleYinGanAlign / fixYinGanAlign / needJsSquare。
+ * 由 yinpan_app.js 迁出 shanXiangDegKey / scheduleYinGanAlign / fixYinGanAlign(宫格正方形由 CSS aspect-ratio 原生保证)。
  * 幂等纯 DOM 布局调整, 不读写 window 业务全局(_ygaBound 改为模块私有)。
  */
-
-export function needJsSquare() { return !(window.CSS && CSS.supports && CSS.supports('aspect-ratio', '1 / 1')); }
 
 export function shanXiangDegKey(ev) {
   if (ev && ev.key === 'Enter') { this.blur(); ev.preventDefault(); }
@@ -41,11 +39,6 @@ export function fixYinGanAlign() {
 
   containers.forEach(scope => {
     let isMain = (scope === document);
-    // 宫格正方形: 每个容器内独立处理
-    if (needJsSquare()) [4,9,2,3,7,8,1,6].forEach(g => {
-      let el = scope.querySelector('#gong'+g);
-      if (el) { let w = el.getBoundingClientRect().width; if (w > 0) el.style.height = w + 'px'; }
-    });
     // 行高同步
     let pRows = scope.querySelectorAll('#pan tr');
     let lRows = scope.querySelectorAll('#leftTable tr');

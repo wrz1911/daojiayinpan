@@ -14,6 +14,8 @@
  */
 'use strict';
 
+const { initOursCore, getOursCore } = require('./ours-core');
+
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -40,15 +42,7 @@ const stripTags = (s) => String(s == null ? '' : s).replace(/<[^>]*>/g, '').repl
 
 // ---------------------------------------------------------------- 本项目
 function runOurs(t, panType = 1) {
-  const ctx = { console, setTimeout, clearTimeout, Date, Math, JSON, parseInt, parseFloat, isNaN, isFinite, String, Number, Boolean, Array, Object, RegExp, Error, Promise };
-  ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
-  ctx.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-  ctx.document = { getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }), querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {}, body: { classList: { add() {}, remove() {} }, appendChild() {} } };
-  vm.createContext(ctx);
-  const load = (f) => vm.runInContext(fs.readFileSync(path.join(ROOT, 'qimen_app/js', f), 'utf8'), ctx, { filename: f });
-  load('tyme4j-browser.js'); ctx.tyme4j = ctx.tyme;
-  load('qimen_constants.js'); load('qimen_engine_min.js');
-  const r = ctx.window.qimenChart({ year: t.year, month: t.month, day: t.day, hour: t.hour, minute: t.minute, panType });
+  const r = getOursCore().qimenChart({ year: t.year, month: t.month, day: t.day, hour: t.hour, minute: t.minute, panType });
   const palaces = {};
   for (let g = 1; g <= 9; g++) {
     const p = r.pals['gong' + g] || r.pals[g];
@@ -223,7 +217,8 @@ function cases(n) {
 }
 
 // ---------------------------------------------------------------- 主流程
-function main() {
+async function main() {
+  await initOursCore();
   const args = process.argv.slice(2);
   const verbose = args.includes('--verbose');
   const jsonOut = args.includes('--json');
@@ -281,5 +276,5 @@ function main() {
   console.log(`合计 ${total} 项，${bad} 项不一致`);
 }
 
-if (require.main === module) main();
-module.exports = { runOurs, runThird, runThirdCli, compare, cases, stripTags, YI_OF_XUN };
+if (require.main === module) main().catch((e) => { console.error(e); process.exitCode = 1; });
+module.exports = { runOurs, runThird, runThirdCli, compare, cases, stripTags, YI_OF_XUN, initOursCore };
