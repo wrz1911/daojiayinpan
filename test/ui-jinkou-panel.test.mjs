@@ -47,8 +47,15 @@ test('金口诀面板: 点宫/报数局部刷新保持节点引用, radio 委托
   // 1. 点外圈宫格: 中宫和 #jkInfo 内容更新, 输入区 select 节点保持同一引用
   const selBefore = w.document.getElementById('jkDifen');
   const centerBefore = w.document.getElementById('jkCenter').innerHTML;
+  const anims = [];
+  const prevAnimate = w.HTMLElement.prototype.animate;
+  w.HTMLElement.prototype.animate = function (kf, opts) { anims.push({ id: this.id || this.getAttribute('data-jk') || this.tagName, kf }); return { finished: Promise.resolve(), cancel() {}, play() {} }; };
   const targetCell = jkDiv.querySelector('[data-jk="9"]');
   targetCell.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  w.HTMLElement.prototype.animate = prevAnimate;
+  assert.ok(anims.some(a => a.id === 'jkCenter'), '点宫后中宫内容播放柔和过渡动画');
+  assert.ok(anims.some(a => a.id === 'jkInfo'), '点宫后下方断语区播放柔和过渡动画');
+  assert.ok(anims.some(a => a.id === '9' && a.kf[0] && a.kf[0].boxShadow), '新选中宫格播放青玉内环点亮微光动画');
   await sleep(30);
   const selAfter = w.document.getElementById('jkDifen');
   assert.equal(selBefore, selAfter, '点宫局部刷新未重建 #jkDifen 下拉节点');

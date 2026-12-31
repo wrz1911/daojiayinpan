@@ -1302,6 +1302,42 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   transition:transform .14s ease, box-shadow .2s ease !important;
 }
 #aboutCloseBtn:active{ transform:scale(0.96); }
+
+/* 金口诀面板: 当前选中地分宫一眼可辨的青玉内环高亮(替代旧淡灰底), 墨青格线防串字, 五行文字色完全不变 */
+#jinkoujueDIV div[data-jk]{
+  border-right-color:rgba(28, 112, 106, 0.25) !important;
+  border-bottom-color:rgba(28, 112, 106, 0.25) !important;
+  transition:background-color .22s ease, box-shadow .24s ease;
+}
+@media (prefers-color-scheme: dark){
+  #jinkoujueDIV div[data-jk]{
+    border-right-color:rgba(120, 210, 200, 0.22) !important;
+    border-bottom-color:rgba(120, 210, 200, 0.22) !important;
+  }
+}
+#jinkoujueDIV div[data-jk].jk-sel{
+  background:color-mix(in srgb, var(--c-theme) 13%, var(--c-bg));
+  box-shadow:inset 0 0 0 1.5px rgba(13, 168, 155, 0.72), inset 0 0 16px rgba(13, 194, 179, 0.14);
+}
+@media (hover:hover) and (pointer:fine){
+  #jinkoujueDIV div[data-jk]:not(.jk-sel):hover{ background:color-mix(in srgb, var(--c-theme) 6%, var(--c-bg)); }
+}
+#jinkoujueDIV [data-jkadv]{
+  border-radius:8px !important;
+  background:color-mix(in srgb, var(--c-bg) 94%, var(--c-theme-bg)) !important;
+  transition:transform .14s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease !important;
+}
+#jinkoujueDIV [data-jkadv]:active{ transform:scale(0.96); }
+@media (hover:hover) and (pointer:fine){
+  #jinkoujueDIV [data-jkadv]:hover{ border-color:var(--c-theme) !important; box-shadow:0 2px 8px rgba(13,194,179,0.14); }
+}
+#jinkoujueDIV > table td{ border-color:rgba(28, 112, 106, 0.22) !important; }
+#jinkoujueDIV > div#jkInfo{
+  border-radius:12px !important;
+  border-color:color-mix(in srgb, var(--c-theme) 20%, var(--c-border)) !important;
+  background:color-mix(in srgb, var(--c-bg) 96%, var(--c-theme-bg));
+  box-shadow:0 3px 14px rgba(10, 100, 92, 0.05);
+}
 /* 宫详情 Tab 胶囊: 选中背景与文字色由内联 var(--c-theme)/灰切换时平滑过渡, 按压微缩 */
 [id^="palace_tab_"][id$="_tabs"] > span{
   transition:background-color .2s ease, color .2s ease, transform .14s ease;

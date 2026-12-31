@@ -9,6 +9,8 @@
 import { QM } from '../core/constants.js';
 import { wxSpan } from './grid-view.js';
 import { logErr } from './error-log.js';
+import { playSoftFadeIn } from './motion.js';
+import { lightTap } from './haptics.js';
 import {
   JK_WX_NAME, JK_ZHI_WX, jinkoujueChart, jinkoujueDun, jinkoujueYinKe,
   jinkoujueLiuQin, jinkoujueXianQiRenYuan, jinkoujueXianQiGuiShen,
@@ -136,18 +138,30 @@ function _jkPick(idx) {
     const chart = jinkoujueChart(_jkOpts());
     if (!chart) return;
     const ctr = document.getElementById('jkCenter');
-    if (ctr) ctr.innerHTML = _jkCenter(chart);
+    if (ctr) { ctr.innerHTML = _jkCenter(chart); playSoftFadeIn(ctr, 4, 175); }
     const info = document.getElementById('jkInfo');
     // 起法区也在 #jkInfo 内, 必须一并重绘 —— 否则点十二宫后起法区会被冲掉
-    if (info) info.innerHTML = _jkInfoHtml(chart) + _jkAdvHtml(_jkOpts(), chart) + _jkAdvNumHtml(_jkOpts());
+    if (info) { info.innerHTML = _jkInfoHtml(chart) + _jkAdvHtml(_jkOpts(), chart) + _jkAdvNumHtml(_jkOpts()); playSoftFadeIn(info, 5, 195); }
     // 先清掉全部高亮, 再标记当前宫 —— 用 class 而非 inline style,
     // 避免切换后宫位残留底色与内容叠在一起
     document.querySelectorAll('#jinkoujueDIV [data-jk]').forEach(el => el.classList.remove('jk-sel'));
     const selEl = document.querySelector('#jinkoujueDIV [data-jk="' + idx + '"]');
-    if (selEl) selEl.classList.add('jk-sel');
+    if (selEl) { selEl.classList.add('jk-sel'); playJkCellSelectGlow(selEl); }
+    lightTap();
     const sel = document.getElementById('jkDifen');
     if (sel) sel.value = String(idx);
   } catch (e) { logErr('jkPick', e && e.message); }
+}
+
+/* 选中宫格青玉内环点亮微光(纯 WAAPI 一次性动画, 结束自动回落到 CSS 静态选中环, 不写内联样式) */
+function playJkCellSelectGlow(cell) {
+  if (!cell || typeof cell.animate !== 'function') return;
+  try {
+    cell.animate([
+      { boxShadow: 'inset 0 0 0 2px rgba(13, 194, 179, 0.95), inset 0 0 24px rgba(13, 194, 179, 0.34)' },
+      { boxShadow: 'inset 0 0 0 1.5px rgba(13, 168, 155, 0.72), inset 0 0 16px rgba(13, 194, 179, 0.14)' }
+    ], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  } catch { /* 动效不可用不影响选宫 */ }
 }
 
 /* 金口诀面板统一事件委托(绑定在常驻容器 #jinkoujueDIV 上一次, 替代原内联 onclick/onchange/oninput) */
@@ -335,7 +349,10 @@ function toggleJinKouJue(noScroll) {
       _jkAdvNumHtml(_jkOpts()) +
       '</div>';
     div.style.display = 'block';
-    if (!noScroll) setTimeout(() => { const r = document.getElementById('jinkoujueDIV'); if (r) r.scrollIntoView({ behavior:'smooth', block:'start' }); }, 120);
+    if (!noScroll) {
+      playSoftFadeIn(div, 10, 240);
+      setTimeout(() => { const r = document.getElementById('jinkoujueDIV'); if (r) r.scrollIntoView({ behavior:'smooth', block:'start' }); }, 120);
+    }
   } catch (e) {
     div.innerHTML = '<div style="color:red;padding:8px">金口诀错误: ' + (e && e.message) + '</div>';
     div.style.display = 'block';
