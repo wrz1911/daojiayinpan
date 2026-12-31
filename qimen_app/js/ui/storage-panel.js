@@ -11,6 +11,7 @@
 import { logErr } from './error-log.js';
 import { escHtml } from './format-util.js';
 import { pushDismissLayer } from './dismiss-stack.js';
+import { playSoftFadeIn } from './motion.js';
 
 export const STORAGE_KEY = 'qimen_saved';
 const STORAGE_FILE = 'backups.json';
@@ -200,7 +201,7 @@ function showSavedList() {
   _renderHistorySheet();
 }
 
-function _renderHistorySheet() {
+function _renderHistorySheet(isRefresh = false) {
   try {
     let saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     let modeLabels = {shi:'时盘', ke:'刻盘', xin:'心盘', shanxiang:'山向', chuanren:'穿壬', mingli:'命理'};
@@ -239,8 +240,23 @@ function _renderHistorySheet() {
 
       h += '</div>';
     }
+    // 抽屉已打开时的筛选/删除刷新: 原地更新内容与重绑按钮, 抽屉保持原位不重新滑出、遮罩不闪 0->1、返回栈项不重建
+    if (isRefresh) {
+      const opened = document.getElementById('bottomSheet');
+      if (opened && opened.style.display === 'block') {
+        opened.innerHTML = h;
+        bindHistorySheetEvents();
+        playSoftFadeIn(document.getElementById('sheetHistoryList') || opened, 6, 180);
+        return;
+      }
+    }
     _openSheet(h);
-    // 绑定事件
+    bindHistorySheetEvents();
+  } catch(e) { _openSheet('<div style="padding:20px;color:var(--c-text-4)">加载失败</div>'); }
+}
+
+function bindHistorySheetEvents() {
+  try {
     let cx = document.getElementById('sheetCloseX2');
     let ex = document.getElementById('sheetExport');
     let im = document.getElementById('sheetImport');
@@ -268,7 +284,7 @@ function _renderHistorySheet() {
         }
       };
     });
-  } catch(e) { _openSheet('<div style="padding:20px;color:var(--c-text-4)">加载失败</div>'); }
+  } catch(e) { logErr('bindHistorySheet', e && e.message); }
 }
 
 function _delRecord(idx) {
@@ -277,12 +293,12 @@ function _delRecord(idx) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(sl));
   _syncToFile();
   renderBottomBar();
-  _renderHistorySheet();
+  _renderHistorySheet(true);
 }
 
 function _filterHistory(mode) {
   setSaveMode(mode || '');
-  _renderHistorySheet();
+  _renderHistorySheet(true);
 }
 
 function loadSaved(i) {

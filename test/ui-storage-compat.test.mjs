@@ -17,6 +17,45 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+test('排盘历史抽屉: 筛选刷新原地更新不重置遮罩/位移/抽屉节点(无闪屏重滑)', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.scrollTo = () => {};
+  w.alert = () => {};
+  w.eval(bundle);
+  await sleep(180);
+
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(380); // 等首次滑入完成
+  const overlay = w.document.getElementById('sheetOverlay');
+  const sheet = w.document.getElementById('bottomSheet');
+  assert.equal(sheet.style.display, 'block');
+  assert.equal(overlay.style.opacity, '1');
+  const openTransform = sheet.style.transform;
+  assert.ok(openTransform.includes('translateY(0'), '抽屉已处于滑入展开态');
+
+  // 点击「刻盘」筛选胶囊触发原地刷新
+  w.document.querySelector('#sheetFilters [data-mode="ke"]').click();
+  assert.equal(w.document.getElementById('bottomSheet'), sheet, '抽屉 DOM 节点保持同一实例未重建');
+  assert.equal(overlay.style.opacity, '1', '遮罩透明度不被重置为 0 引起闪烁');
+  assert.equal(sheet.style.transform, openTransform, '抽屉位移保持原位不重新从底部滑入');
+  assert.equal(sheet.style.display, 'block');
+
+  // 刷新后新按钮事件已重绑可用: 点「全部」恢复
+  w.document.querySelector('#sheetFilters [data-mode=""]').click();
+  assert.equal(w.document.getElementById('bottomSheet'), sheet);
+  assert.equal(overlay.style.opacity, '1');
+  assert.equal(sheet.style.transform, openTransform);
+  w.close();
+});
+
 test('老用户 localStorage 存档兼容: 时/心/老命理存档保存、过滤、回放与删除全链路', async () => {
   const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
   const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');

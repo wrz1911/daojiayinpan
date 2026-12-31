@@ -1288,6 +1288,31 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   opacity:0.9; pointer-events:none;
 }
 
+/* 排盘历史抽屉内部质感: 筛选胶囊过渡、记录行玉牌圆角悬停反馈、保存输入与按钮聚焦光感(不覆盖原色语义) */
+#sheetFilters .sheetFilterBtn{
+  box-shadow:inset 0 0 0 1px rgba(13, 194, 179, 0.12);
+  transition:background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .14s ease;
+}
+#sheetFilters .sheetFilterBtn:active{ transform:scale(0.94); }
+#sheetHistoryList{ padding-top:4px !important; }
+#sheetHistoryList > div{
+  border-radius:8px;
+  border-bottom-color:color-mix(in srgb, var(--c-theme) 12%, var(--c-border)) !important;
+  transition:background-color .16s ease, transform .14s ease;
+}
+#sheetHistoryList > div:hover{ background:color-mix(in srgb, var(--c-theme) 7%, transparent); }
+#sheetHistoryList > div:active{ background:color-mix(in srgb, var(--c-theme) 12%, transparent); transform:scale(0.992); }
+#sheetHistoryList > div > span:first-child{
+  border-radius:999px !important;
+  padding:2px 7px !important;
+}
+#sheetSaveName{ transition:border-color .2s ease, box-shadow .2s ease; }
+#sheetSaveName:focus{ border-color:var(--c-theme) !important; box-shadow:0 0 0 3px rgba(13, 194, 179, 0.16); }
+#sheetSaveBtn{ border-radius:10px !important; box-shadow:0 4px 12px rgba(47, 111, 104, 0.22); transition:transform .14s ease, filter .2s ease; }
+#sheetSaveBtn:active{ transform:scale(0.97); }
+#sheetCancelBtn{ border-radius:10px !important; background-color:var(--c-gray-bg); transition:transform .14s ease; }
+#sheetCancelBtn:active{ transform:scale(0.97); }
+
 /* 专题盘(穿壬)与副盘(移星换斗/向角度选局)及面板输入框一致性协调 */
 /* 穿壬九宫外层为 .cr-grid-wrap: 补主盘同款青金细铜框(不覆盖穿壬宫格自身背景, 保留可能的标记底色) */
 #panWrap .cr-grid-wrap table#pan{
