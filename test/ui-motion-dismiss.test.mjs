@@ -125,3 +125,14 @@ test('真实 bundle: __uiHandleBack 安装后按栈序关闭关于弹窗与历�
 
   w.close();
 });
+
+test('华丽视觉动效模块安全契约: 非 DOM/不支持 WAAPI 环境下初始化与播放安全不抛错', async () => {
+  const { initCompassBg } = await import('../qimen_app/js/ui/compass-bg.js');
+  const { playGridEntrance, playZhiFuAura, installRippleFx } = await import('../qimen_app/js/ui/pan-anim.js');
+  assert.doesNotThrow(() => initCompassBg());
+  let cbCalled = false;
+  assert.doesNotThrow(() => playGridEntrance(() => { cbCalled = true; }));
+  assert.equal(cbCalled, true, '无 DOM 时入场完成回调立即执行');
+  assert.doesNotThrow(() => playZhiFuAura(4));
+  assert.doesNotThrow(() => installRippleFx());
+});

@@ -22,6 +22,8 @@ import { renderChuanRen, renderChuanRenInputs } from './qimen_chuanren.js';
 import { renderMingli, renderMingliInputs, mingliYun, mingliFixLayout, mingliBtn, mingliState, getMingliData, setMingliData } from './qimen_mingli.js';
 import { setSessionTime } from './ui/session-time.js';
 import { withViewTransition } from './ui/motion.js';
+import { initCompassBg } from './ui/compass-bg.js';
+import { playGridEntrance, playZhiFuAura, installRippleFx } from './ui/pan-anim.js';
 import { panState, setPanState } from './ui/pan-state.js';
 import { shanxiangChart as _shanxiangChart } from './core/shanxiang-engine.js';
 import { chuanRenChart as _chuanRenChart } from './core/chuanren-engine.js';
@@ -462,6 +464,17 @@ function renderPan(engineData) {
   }
   _bindActionButtons(); setTimeout(_bindActionButtons, 10); // 同步首绑消除空窗
   scheduleYinGanAlign();
+  playGridEntrance(() => { try { scheduleYinGanAlign(); } catch { /* 忽略 */ } });
+  try {
+    let _zfG = 0;
+    if (panType === 1 || panType === 2) {
+      for (let g = 1; g <= 9; g++) {
+        const sp = panState().palaces && panState().palaces['gong' + g];
+        if (sp && sp.shen && SHEN_ABBR[sp.shen] === '符') { _zfG = g; break; }
+      }
+    }
+    if (_zfG) playZhiFuAura(_zfG);
+  } catch { /* 动效点缀失败不影响盘面 */ }
 }
 
 /* ══════════════════ 地八神 (时盘) ══════════════════
@@ -965,6 +978,9 @@ createGongInteraction({
   gongInfo: GONG_INFO,
   showPalace: (g) => showPalace(g)
 }).install();
+initCompassBg();
+installRippleFx();
+
 // 调试与测试脚本入口统一收口到铁律允许的唯一调试对象 window.__debug(不污染零散 window 属性)
 if (window.__debug) Object.assign(window.__debug, {
   doPan, setPanType, toggleJinKouJue, toggleDiBaShen, toggleRenBaShen, getMingliData,

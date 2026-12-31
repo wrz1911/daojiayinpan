@@ -907,13 +907,233 @@ body.mode-mingli #mainDIV{ overflow: visible }
 .sz-bar-cell br{ display: none }
 
 
-/* ===== UI 新红利: 原生 View Transition 与弹窗轻量入场(纯 CSS 增强, 不改布局位置与配色) ===== */
-::view-transition-old(root){ animation: 150ms ease-out both ui-vt-out; mix-blend-mode: normal; }
-::view-transition-new(root){ animation: 170ms ease-out both ui-vt-in; mix-blend-mode: normal; }
+/* ==========================================================================
+   玄枢星盘 · 现代 UI 新红利与统一视觉动效体系(纯原生 CSS, 集中定义无重复覆盖)
+   红线: 五行色(--wx-*)、四害门迫入墓击刑空亡马星色(--c-*)及吉凶语义色一律不改值;
+         所有 #btnTable3 专属五行文字色规则不被本段覆盖。
+   ========================================================================== */
+
+/* 1. View Transition 切盘过渡与通用动画 */
 @keyframes ui-vt-out { to { opacity: 0; } }
 @keyframes ui-vt-in { from { opacity: 0; } }
-#aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div{ animation: ui-pop-fade 0.18s ease-out; }
-@keyframes ui-pop-fade { from { opacity: 0; } to { opacity: 1; } }
+::view-transition-old(root){ animation: 150ms ease-out both ui-vt-out; mix-blend-mode: normal; }
+::view-transition-new(root){ animation: 170ms ease-out both ui-vt-in; mix-blend-mode: normal; }
+
+/* 2. 整体页面绸缎底色: 浅色温润浅青玉织锦底(金线祥云与星宿在此底色上清晰显现); 深色玄青星夜 */
+html{ background:linear-gradient(140deg, #c4ece3 0%, #d9efe6 30%, #f3e2bf 64%, #bde7e1 100%) fixed; }
+@media (prefers-color-scheme: dark){
+  html{ background:linear-gradient(140deg, #0f1b2a 0%, #172436 36%, #271c33 70%, #0f2630 100%) fixed; }
+}
+body{
+  background:linear-gradient(140deg, #c4ece3 0%, #d9efe6 30%, #f3e2bf 64%, #bde7e1 100%) !important;
+  background-attachment:fixed;
+}
+@media (prefers-color-scheme: dark){
+  body{ background:linear-gradient(140deg, #0f1b2a 0%, #172436 36%, #271c33 70%, #0f2630 100%) !important; background-attachment:fixed; }
+}
+
+/* 3. 顶栏: 毛玻璃磨砂底 + 现代胶囊分段盘型切换(:has 选中态) */
+#topBar{
+  background:color-mix(in srgb, var(--c-bg) 78%, transparent);
+  backdrop-filter:blur(14px) saturate(1.4); -webkit-backdrop-filter:blur(14px) saturate(1.4);
+  border-bottom:1px solid color-mix(in srgb, var(--c-theme) 26%, transparent);
+  box-shadow:0 3px 16px rgba(0,0,0,0.07);
+  padding:0 5px; gap:3px; justify-content:center;
+}
+#topBar label{
+  position:relative; height:25px; padding:0 9px; border-radius:999px;
+  font-size:12.5px; font-weight:500; letter-spacing:0.3px;
+  color:var(--c-text-2);
+  background:color-mix(in srgb, var(--c-bg) 65%, transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c-theme) 12%, transparent);
+  transition:background .2s ease, color .2s ease, box-shadow .25s ease, transform .15s ease;
+}
+#topBar label:active{ transform:scale(0.95); }
+#topBar label input[type=radio]{ position:absolute; width:1px; height:1px; opacity:0; margin:0; padding:0; pointer-events:none; }
+#topBar label:has(input[type=radio]:checked){
+  color:#ffffff; font-weight:700;
+  background:linear-gradient(135deg, #0fa897 0%, #13c7b6 55%, #0b9b8c 100%);
+  box-shadow:0 0 0 1px rgba(222,173,104,0.62), 0 3px 12px rgba(13,194,179,0.38), inset 0 1px 0 rgba(255,255,255,0.32);
+}
+@media (max-width:400px){
+  #topBar{ gap:2px; padding:0 3px; }
+  #topBar label{ padding:0 7px; font-size:12px; }
+}
+
+/* 4. 时间选择卡与下拉框: 白玉磨砂玉牌 */
+.form-card{
+  background:color-mix(in srgb, var(--c-bg) 78%, transparent) !important;
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  border:1px solid color-mix(in srgb, var(--c-theme) 26%, rgba(222,173,104,0.45)) !important;
+  border-radius:13px;
+  margin:7px 6px 9px;
+  padding:5px 6px !important;
+  box-shadow:0 5px 18px rgba(10,130,120,0.10), inset 0 1px 0 rgba(255,255,255,0.5);
+}
+#selGroup select, #timeRow select, select.sel-date{
+  border:1px solid color-mix(in srgb, var(--c-theme) 30%, var(--c-border));
+  border-radius:7px; padding:2px 4px;
+  background:color-mix(in srgb, var(--c-bg) 90%, var(--c-theme-bg));
+  transition:border-color .18s ease, box-shadow .2s ease;
+}
+#selGroup select:focus, #timeRow select:focus, select.sel-date:focus{
+  border-color:var(--c-theme);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--c-theme) 22%, transparent);
+}
+
+/* 5. 表头玉牌: 圆角玉白半透底 + 细金外框(双 id 选择器压过原 #panHead td 白底) */
+#panHead{
+  border-radius:12px;
+  overflow:hidden;
+  box-shadow:0 0 0 1px color-mix(in srgb, var(--c-theme) 30%, rgba(222,173,104,0.45)),
+             0 0 0 3.5px color-mix(in srgb, var(--c-bg) 65%, transparent),
+             0 8px 24px rgba(10,130,120,0.14);
+  margin-bottom:7px;
+}
+#panHead #headTable{ box-shadow:none; background:transparent; }
+#panHead #headTable td{
+  background:color-mix(in srgb, var(--c-bg) 84%, transparent);
+  border-color:color-mix(in srgb, var(--c-theme) 14%, rgba(222,173,104,0.28));
+}
+#panHead #headTable tr:first-child td{ background:color-mix(in srgb, var(--c-theme) 10%, var(--c-bg)); }
+#panHead #headTable td.sizhu{ background:color-mix(in srgb, var(--c-bg) 88%, transparent); text-shadow:0 1px 0 rgba(255,255,255,0.5); }
+#panHead #itemTitle{ color:#0b9e90 !important; font-weight:700; }
+@media (prefers-color-scheme: dark){
+  #panHead{ box-shadow:0 0 0 1px rgba(23,201,184,0.32), 0 8px 24px rgba(0,0,0,0.4); }
+  #panHead #headTable td{ background:color-mix(in srgb, var(--c-bg) 86%, transparent); border-color:rgba(255,255,255,0.08); }
+  #panHead #itemTitle{ color:#2ad8c6 !important; }
+}
+
+/* 6. 主盘九宫: 工整直角「青金铜框」与太极星核中宫(文字五行/四害色完全不动) */
+#panWrap > #content{ padding:0 !important; background:transparent !important; box-shadow:none !important; border-radius:0 !important; }
+#panWrap > #content table#pan{
+  border-radius:0 !important;
+  outline:none !important;
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--c-theme) 78%, #0a9c8e),
+    0 0 0 3.5px color-mix(in srgb, var(--c-bg) 94%, transparent),
+    0 0 0 5px rgba(222, 173, 104, 0.85),
+    0 0 0 6.2px color-mix(in srgb, var(--c-theme) 32%, transparent),
+    0 12px 30px rgba(10,130,120,0.20) !important;
+}
+#panWrap > #content table#pan td[id^="gong"]{
+  border-color:color-mix(in srgb, var(--c-theme) 20%, rgba(210,195,165,0.8));
+  background-image:none !important;
+  background-color:color-mix(in srgb, var(--c-bg) 88%, transparent);
+}
+@media (prefers-color-scheme: dark){
+  #panWrap > #content table#pan{
+    box-shadow:
+      0 0 0 1.5px rgba(23,201,184,0.85),
+      0 0 0 3.5px rgba(18,26,40,0.95),
+      0 0 0 5px rgba(222,173,104,0.62),
+      0 0 0 6.2px rgba(23,201,184,0.25),
+      0 12px 34px rgba(0,0,0,0.45) !important;
+  }
+  #panWrap > #content table#pan td[id^="gong"]{ background-color:color-mix(in srgb, var(--c-bg) 85%, transparent); }
+}
+
+/* 中宫太极星核(无 id 中宫 TD, 伪元素 SVG 旋转, 不占 DOM 结构) */
+@keyframes qm-taiji-spin{ from{ transform:rotate(0deg); } to{ transform:rotate(360deg); } }
+@keyframes qm-taiji-spin-rev{ from{ transform:rotate(0deg); } to{ transform:rotate(-360deg); } }
+#panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2){
+  position:relative;
+  border:1px dashed rgba(222,173,104,0.65) !important;
+  background-color:color-mix(in srgb, var(--c-theme) 8%, var(--c-bg)) !important;
+}
+#panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::after{
+  content:"";
+  position:absolute; inset:4%;
+  background:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk3IiBmaWxsPSJub25lIiBzdHJva2U9IiNjNjlhNDgiIHN0cm9rZS13aWR0aD0iMS4yIiBvcGFjaXR5PSIwLjc1Ii8+PGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4NyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzY5YTQ4IiBzdHJva2Utd2lkdGg9IjEiIG9wYWNpdHk9IjAuNSIvPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2M2OWE0OCIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtZGFzaGFycmF5PSIxLjEgNy45MiIgb3BhY2l0eT0iMC40NSIvPjxnIHRyYW5zZm9ybT0icm90YXRlKDAgMTAwIDEwMCkgdHJhbnNsYXRlKDEwMCAyNikiPjxyZWN0IHg9Ii0xMCIgeT0iNS4wIiB3aWR0aD0iOC40IiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9IjEuNiIgeT0iNS4wIiB3aWR0aD0iOC40IiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9Ii0xMCIgeT0iLTAuMiIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9Ii0xMCIgeT0iLTUuNCIgd2lkdGg9IjguNCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48cmVjdCB4PSIxLjYiIHk9Ii01LjQiIHdpZHRoPSI4LjQiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PC9nPjxnIHRyYW5zZm9ybT0icm90YXRlKDQ1IDEwMCAxMDApIHRyYW5zbGF0ZSgxMDAgMjYpIj48cmVjdCB4PSItMTAiIHk9IjUuMCIgd2lkdGg9IjguNCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48cmVjdCB4PSIxLjYiIHk9IjUuMCIgd2lkdGg9IjguNCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48cmVjdCB4PSItMTAiIHk9Ii0wLjIiIHdpZHRoPSI4LjQiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PHJlY3QgeD0iMS42IiB5PSItMC4yIiB3aWR0aD0iOC40IiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9Ii0xMCIgeT0iLTUuNCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjwvZz48ZyB0cmFuc2Zvcm09InJvdGF0ZSg5MCAxMDAgMTAwKSB0cmFuc2xhdGUoMTAwIDI2KSI+PHJlY3QgeD0iLTEwIiB5PSI1LjAiIHdpZHRoPSIyMCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48cmVjdCB4PSItMTAiIHk9Ii0wLjIiIHdpZHRoPSI4LjQiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PHJlY3QgeD0iMS42IiB5PSItMC4yIiB3aWR0aD0iOC40IiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9Ii0xMCIgeT0iLTUuNCIgd2lkdGg9IjguNCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48cmVjdCB4PSIxLjYiIHk9Ii01LjQiIHdpZHRoPSI4LjQiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PC9nPjxnIHRyYW5zZm9ybT0icm90YXRlKDEzNSAxMDAgMTAwKSB0cmFuc2xhdGUoMTAwIDI2KSI+PHJlY3QgeD0iLTEwIiB5PSI1LjAiIHdpZHRoPSI4LjQiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PHJlY3QgeD0iMS42IiB5PSI1LjAiIHdpZHRoPSI4LjQiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PHJlY3QgeD0iLTEwIiB5PSItMC4yIiB3aWR0aD0iMjAiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PHJlY3QgeD0iLTEwIiB5PSItNS40IiB3aWR0aD0iMjAiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PC9nPjxnIHRyYW5zZm9ybT0icm90YXRlKDE4MCAxMDAgMTAwKSB0cmFuc2xhdGUoMTAwIDI2KSI+PHJlY3QgeD0iLTEwIiB5PSI1LjAiIHdpZHRoPSIyMCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48cmVjdCB4PSItMTAiIHk9Ii0wLjIiIHdpZHRoPSI4LjQiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PHJlY3QgeD0iMS42IiB5PSItMC4yIiB3aWR0aD0iOC40IiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9Ii0xMCIgeT0iLTUuNCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjwvZz48ZyB0cmFuc2Zvcm09InJvdGF0ZSgyMjUgMTAwIDEwMCkgdHJhbnNsYXRlKDEwMCAyNikiPjxyZWN0IHg9Ii0xMCIgeT0iNS4wIiB3aWR0aD0iOC40IiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9IjEuNiIgeT0iNS4wIiB3aWR0aD0iOC40IiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9Ii0xMCIgeT0iLTAuMiIgd2lkdGg9IjguNCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48cmVjdCB4PSIxLjYiIHk9Ii0wLjIiIHdpZHRoPSI4LjQiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PHJlY3QgeD0iLTEwIiB5PSItNS40IiB3aWR0aD0iOC40IiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9IjEuNiIgeT0iLTUuNCIgd2lkdGg9IjguNCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48L2c+PGcgdHJhbnNmb3JtPSJyb3RhdGUoMjcwIDEwMCAxMDApIHRyYW5zbGF0ZSgxMDAgMjYpIj48cmVjdCB4PSItMTAiIHk9IjUuMCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9Ii0xMCIgeT0iLTAuMiIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIuNCIgZmlsbD0iI2I4OGEzYSIgb3BhY2l0eT0iMC43OCIvPjxyZWN0IHg9Ii0xMCIgeT0iLTUuNCIgd2lkdGg9IjguNCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48cmVjdCB4PSIxLjYiIHk9Ii01LjQiIHdpZHRoPSI4LjQiIGhlaWdodD0iMi40IiBmaWxsPSIjYjg4YTNhIiBvcGFjaXR5PSIwLjc4Ii8+PC9nPjxnIHRyYW5zZm9ybT0icm90YXRlKDMxNSAxMDAgMTAwKSB0cmFuc2xhdGUoMTAwIDI2KSI+PHJlY3QgeD0iLTEwIiB5PSI1LjAiIHdpZHRoPSIyMCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48cmVjdCB4PSItMTAiIHk9Ii0wLjIiIHdpZHRoPSIyMCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48cmVjdCB4PSItMTAiIHk9Ii01LjQiIHdpZHRoPSIyMCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiNiODhhM2EiIG9wYWNpdHk9IjAuNzgiLz48L2c+PHBvbHlnb24gcG9pbnRzPSIxMDAuMCw0MS4wIDE0MS43LDU4LjMgMTU5LjAsMTAwLjAgMTQxLjcsMTQxLjcgMTAwLjAsMTU5LjAgNTguMywxNDEuNyA0MS4wLDEwMC4wIDU4LjMsNTguMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGRjMmIzIiBzdHJva2Utd2lkdGg9IjEiIG9wYWNpdHk9IjAuNDUiLz48ZyBvcGFjaXR5PSIwLjg4Ij48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjQwIiBmaWxsPSIjZjZmM2VjIiBzdHJva2U9IiMwYjljOGUiIHN0cm9rZS13aWR0aD0iMS42Ii8+PHBhdGggZD0iTSAxMDAgNjAgQSA0MCA0MCAwIDAgMSAxMDAgMTQwIEEgMjAgMjAgMCAwIDEgMTAwIDEwMCBBIDIwIDIwIDAgMCAwIDEwMCA2MCBaIiBmaWxsPSIjMTM5ZTkxIi8+PGNpcmNsZSBjeD0iMTAwIiBjeT0iODAiIHI9IjUiIGZpbGw9IiMxMzllOTEiLz48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMjAiIHI9IjUiIGZpbGw9IiNmNmYzZWMiLz48L2c+PC9zdmc+") center/contain no-repeat;
+  animation:qm-taiji-spin 72s linear infinite;
+  filter:drop-shadow(0 0 6px rgba(13,194,179,0.25));
+  pointer-events:none;
+}
+#panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::before{
+  content:"";
+  position:absolute; inset:1%; border-radius:50%;
+  background:conic-gradient(from 0deg, rgba(13,194,179,0.9), rgba(222,173,104,0.95), rgba(13,194,179,0.45), rgba(222,173,104,0.9), rgba(13,194,179,0.9));
+  -webkit-mask:radial-gradient(circle, transparent 70%, #000 72%, #000 77%, transparent 79%);
+  mask:radial-gradient(circle, transparent 70%, #000 72%, #000 77%, transparent 79%);
+  animation:qm-taiji-spin-rev 20s linear infinite;
+  opacity:0.78; pointer-events:none;
+}
+
+/* 7. 颜色说明胶囊 #Tip */
+#Tip{
+  display:table; margin:10px auto 10px; padding:5px 14px;
+  border-radius:999px; line-height:20px;
+  background:color-mix(in srgb, var(--c-bg) 84%, transparent);
+  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  border:1px solid color-mix(in srgb, var(--c-theme) 26%, rgba(222,173,104,0.4));
+  box-shadow:0 3px 12px rgba(10,130,120,0.12), inset 0 1px 0 rgba(255,255,255,0.5);
+}
+
+/* 8. 三排按钮: 青玉微渐变 + 弹性按压; 开启态主题发光(第三排五行字色不被覆盖) */
+#btnTable1 .btn, #btnTable2 .btn, #btnTable3 .btn{
+  border-radius:8px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--c-bg) 88%, var(--c-theme-bg)) 0%, color-mix(in srgb, var(--c-theme-bg) 45%, var(--c-bg)) 100%);
+  border:1px solid color-mix(in srgb, var(--c-theme) 24%, var(--c-border));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.6), 0 2px 5px rgba(0,0,0,0.06);
+  transition:transform .16s cubic-bezier(0.22,1,0.36,1), box-shadow .2s ease, background .2s ease;
+}
+#btnTable1 .btn:active, #btnTable2 .btn:active, #btnTable3 .btn:active{ transform:translateY(1px) scale(0.975); filter:brightness(0.98); }
+#btnTable1 .btn.on, #btnTable2 .btn.on, #btnTable3 .btn.on,
+#btnTable3 #btnDiShen.on, #btnTable3 #btnRenShen.on, #btnTable3 #btnXuanNv.on{
+  box-shadow:inset 0 0 0 1.6px var(--c-theme), 0 0 14px rgba(13,194,179,0.32);
+  background:color-mix(in srgb, var(--c-theme) 18%, var(--c-bg));
+  font-weight:600;
+}
+@media (prefers-color-scheme: dark){
+  #btnTable1 .btn, #btnTable2 .btn, #btnTable3 .btn{
+    background:linear-gradient(180deg, rgba(23,201,184,0.10) 0%, rgba(23,201,184,0.04) 100%);
+    border-color:rgba(23,201,184,0.20);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 5px rgba(0,0,0,0.25);
+  }
+}
+#preBtn, #nextBtn{ padding:2px 5px; border-radius:6px; transition:background .18s ease, color .18s ease; }
+#preBtn:hover, #nextBtn:hover{ background:color-mix(in srgb, var(--c-theme) 15%, transparent); color:var(--c-theme); }
+
+/* 9. 三宫通气标记(本宫青/先天蓝/后天橙语义色保留, 覆盖 background-image 防遮挡 + 呼吸光晕) */
+@keyframes qm-xh-breathe{
+  0%, 100% { box-shadow:inset 0 0 0 3px var(--xh-c, var(--c-theme)), 0 0 6px var(--xh-g, rgba(13,194,179,0.28)); }
+  50% { box-shadow:inset 0 0 0 3px var(--xh-c, var(--c-theme)), 0 0 20px var(--xh-g, rgba(13,194,179,0.52)); }
+}
+.xh-base{ --xh-c:var(--c-theme); --xh-g:rgba(13,194,179,0.48); background-color:rgba(13,194,179,0.15) !important; animation:qm-xh-breathe 2.4s ease-in-out infinite; }
+.xh-xian{ --xh-c:#5b8ff9; --xh-g:rgba(91,143,249,0.45); background-color:rgba(91,143,249,0.15) !important; animation:qm-xh-breathe 2.4s ease-in-out infinite; }
+.xh-hou{ --xh-c:#f6903d; --xh-g:rgba(246,144,61,0.45); background-color:rgba(246,144,61,0.15) !important; animation:qm-xh-breathe 2.4s ease-in-out infinite; }
+.xh-base, .xh-xian, .xh-hou{ background-image:none !important; }
+
+/* 10. 底栏毛玻璃与弹窗玻璃拟态 */
+#bottomBar{
+  background:color-mix(in srgb, var(--c-bg) 78%, transparent) !important;
+  backdrop-filter:blur(16px) saturate(1.5); -webkit-backdrop-filter:blur(16px) saturate(1.5);
+  border-top:1px solid color-mix(in srgb, var(--c-theme) 26%, rgba(222,173,104,0.35)) !important;
+  box-shadow:0 -6px 24px rgba(0,0,0,0.08);
+}
+#bottomBar #barHistoryBtn, #bottomBar #barSaveBtn, #bottomBar #barAboutBtn{ border-radius:8px; padding:4px 8px; transition:transform .15s ease, background .18s ease; }
+#bottomBar #barHistoryBtn:active, #bottomBar #barSaveBtn:active, #bottomBar #barAboutBtn:active{ transform:scale(0.94); }
+
+#aboutDlg, #jkHelpDlg, #xnHelpDlg, #xpOverlay, #xpJuSelect{
+  backdrop-filter:blur(7px) saturate(1.1); -webkit-backdrop-filter:blur(7px) saturate(1.1);
+}
+#aboutDlg > div, #jkHelpDlg > div, #xnHelpDlg > div, #xpEditorCard{
+  position:relative; overflow:hidden;
+  box-shadow:0 24px 64px rgba(0,0,0,0.24), 0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, transparent), 0 0 32px rgba(13,194,179,0.14) !important;
+}
+#aboutDlg > div::before, #jkHelpDlg > div::before, #xnHelpDlg > div::before, #xpEditorCard::before{
+  content:""; position:absolute; top:0; left:0; right:0; height:3px;
+  background:linear-gradient(90deg, transparent 0%, #0dc2b3 28%, #dead68 52%, #0dc2b3 76%, transparent 100%);
+  opacity:0.9; pointer-events:none;
+}
+@keyframes ui-pop-fade{ from{ opacity:0; } to{ opacity:1; } }
+#aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div{ animation:ui-pop-fade 0.18s ease-out; }
+
+/* 11. 减少动态效果无障碍降级 */
 @media (prefers-reduced-motion: reduce){
-  ::view-transition-old(root), ::view-transition-new(root), #aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div{ animation: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root),
+  #aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div,
+  #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::after,
+  #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::before,
+  .xh-base, .xh-xian, .xh-hou{ animation:none !important; }
 }
