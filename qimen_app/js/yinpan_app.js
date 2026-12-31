@@ -71,9 +71,11 @@ setPanType(1);
 document.querySelectorAll('input[name="panType"]').forEach(r => {
   r.onclick = function() { const t = parseInt(this.value, 10); withViewTransition(() => { setPanType(t); doPan(); }); };
 });
-[selY, selM, selH, selI].forEach(s => { if (s) s.onchange = doPan; });
-if (selM) selM.onchange = function() { adjDays(); doPan(); };
-if (selD) selD.onchange = doPan;
+// 换日期/时辰接入 View Transition(Chromium 原生快照过渡; WebKitGTK/jsdom 由 withViewTransition 自动同步降级)
+// 注: adjDays 放外层同步先跑, 确保月份切换时日下拉选项立即合法, 再包过渡排盘
+[selY, selH, selI].forEach(s => { if (s) s.onchange = function() { withViewTransition(() => doPan()); }; });
+if (selM) selM.onchange = function() { adjDays(); withViewTransition(() => doPan()); };
+if (selD) selD.onchange = function() { withViewTransition(() => doPan()); };
 // 山向输入绑定
 let sxYear=document.getElementById('selShanXiangYear'), sxDeg=document.getElementById('selShanXiangDeg');
 if (sxYear) sxYear.onchange = doPan;

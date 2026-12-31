@@ -1055,8 +1055,36 @@ body{
   background:conic-gradient(from 0deg, rgba(13,194,179,0.9), rgba(222,173,104,0.95), rgba(13,194,179,0.45), rgba(222,173,104,0.9), rgba(13,194,179,0.9));
   -webkit-mask:radial-gradient(circle, transparent 70%, #000 72%, #000 77%, transparent 79%);
   mask:radial-gradient(circle, transparent 70%, #000 72%, #000 77%, transparent 79%);
-  animation:qm-taiji-spin-rev 20s linear infinite;
+  animation:qm-taiji-spin-rev 20s linear infinite, qm-halo-breathe 5s ease-in-out infinite;
   opacity:0.78; pointer-events:none;
+}
+@keyframes qm-halo-breathe{ 0%, 100%{ opacity:0.52; } 50%{ opacity:0.92; } }
+
+/* 选中盘型胶囊: 每 4.2s 缓慢扫过一次青金微光泽(纯 transform 合成动画, 只在 Chromium/WAAPI 高效执行) */
+#topBar label:has(input[type=radio]:checked){ overflow:hidden; }
+#topBar label:has(input[type=radio]:checked)::after{
+  content:""; position:absolute; top:-40%; bottom:-40%; left:-60%; width:45%;
+  background:linear-gradient(105deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.38) 50%, rgba(255,255,255,0) 100%);
+  transform:skewX(-22deg) translateX(0);
+  animation:qm-pill-sheen 4.2s ease-in-out infinite;
+  pointer-events:none;
+}
+@keyframes qm-pill-sheen{
+  0%, 58%{ transform:skewX(-22deg) translateX(0); }
+  86%, 100%{ transform:skewX(-22deg) translateX(420%); }
+}
+
+/* 窄屏(手机/小窗): 外圈暗干与宫内天盘干/九星分层辨识 —— 字号微缩一档 + padding 让出呼吸间距
+   (纯 padding 不碰 margin 与表格列宽, waipan 天门地户格不移位; 不碰任何五行/四害颜色值) */
+@media (max-width:600px){
+  #panWrap #content td.yinGan{ font-size:12.5px !important; }
+  #panWrap #content #yinGan4, #panWrap #content #yinGan3, #panWrap #content #yinGan8{ padding-right:4.5px !important; }
+  #panWrap #content #yinGan2, #panWrap #content #yinGan7, #panWrap #content #yinGan6{ padding-left:4.5px !important; }
+  /* 较矮手机视口(如 400x801)首屏体验: 收紧纯装饰边距让三排按钮尽量一屏露出; body 底部预留 62px(底栏 45px + 17px 净空), 保证滚到底不被底栏贴住 */
+  body{ padding-bottom:62px !important; }
+  .form-card{ margin:4px 5px 4px !important; padding:4px 5px !important; }
+  #panWrap > #panHead{ margin-bottom:2px; }
+  #Tip{ margin:6px auto !important; line-height:18px !important; padding:4px 12px; }
 }
 
 /* 7. 颜色说明胶囊 #Tip */
@@ -1171,5 +1199,6 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   #aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div,
   #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::after,
   #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::before,
+  #topBar label:has(input[type=radio]:checked)::after,
   .xh-base, .xh-xian, .xh-hou{ animation:none !important; }
 }

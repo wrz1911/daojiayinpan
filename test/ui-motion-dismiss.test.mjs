@@ -193,3 +193,35 @@ test('华丽视觉动效模块安全契约: 非 DOM/不支持 WAAPI 环境下初
   assert.doesNotThrow(() => playZhiFuAura(4));
   assert.doesNotThrow(() => installRippleFx());
 });
+
+test('真实 bundle: 换时辰/换日期下拉 onchange 在 jsdom(非 Chromium UA) 下同步触发排盘并更新盘面', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  w.matchMedia = (q) => ({ matches: false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.scrollTo = () => {};
+  w.alert = () => {};
+  w.eval(bundle);
+  await sleep(200);
+
+  const dateEl = w.document.getElementById('dateTime');
+  assert.ok(dateEl, '时盘存在 #dateTime 日期显示格');
+  const beforeText = dateEl.textContent;
+  const selHour = w.document.getElementById('selHour');
+  assert.ok(selHour && typeof selHour.onchange === 'function', '小时下拉已绑定 onchange');
+  // 选一个不同的小时值
+  const nextIdx = (selHour.selectedIndex + 2) % selHour.options.length;
+  selHour.selectedIndex = nextIdx;
+  selHour.onchange();
+  // jsdom 下 withViewTransition 走同步分支, 无需 sleep 即已更新盘面
+  const afterText = w.document.getElementById('dateTime').textContent;
+  assert.notEqual(afterText, beforeText, '改变小时下拉后盘面日期时辰文本立即变化');
+  assert.ok(w.document.getElementById('panWrap').children.length >= 5, '换时辰后盘面宫格完整渲染');
+  assert.equal(w.localStorage.getItem('qimen_errlog'), null, '换时辰过程零未捕获错误');
+  w.close();
+});
