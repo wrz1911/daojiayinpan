@@ -10,11 +10,27 @@
     {
       "identifier": "fs:scope",
       "allow": [
-        { "path": "$DOCUMENT/qimen/**" },
-        { "path": "$DOCUMENT/qimen/*" },
-        { "path": "$DOWNLOAD/qimen/**" },
-        { "path": "$DOWNLOAD/qimen/*" },
-        { "path": "$DESKTOP/**" }
+        {
+          "path": "$DOWNLOAD/qimen"
+        },
+        {
+          "path": "$DOCUMENT/qimen"
+        },
+        {
+          "path": "$DOCUMENT/qimen/**"
+        },
+        {
+          "path": "$DOCUMENT/qimen/*"
+        },
+        {
+          "path": "$DOWNLOAD/qimen/**"
+        },
+        {
+          "path": "$DOWNLOAD/qimen/*"
+        },
+        {
+          "path": "$DESKTOP/**"
+        }
       ]
     },
     "fs:allow-exists",

@@ -52,22 +52,23 @@ async function _fsWrite(data) {
   if (!window.__TAURI__) return;
   try {
     const {writeTextFile, mkdir, exists} = window.__TAURI__.fs;
-    const {documentDir} = window.__TAURI__.path;
-    const dir = await documentDir() + STORAGE_DIR;
+    const {documentDir, join} = window.__TAURI__.path;
+    const dir = await join(await documentDir(), STORAGE_DIR);
+    const fp = await join(dir, STORAGE_FILE);
     if (!(await exists(dir))) await mkdir(dir, {recursive:true});
-    await writeTextFile(dir+'/'+STORAGE_FILE, data);
-  } catch(e){ logErr('fsWrite', e && e.message); }
+    await writeTextFile(fp, data);
+  } catch(e){ logErr('fsWrite', (e && e.message) ? e.message : String(e)); }
 }
 
 async function _fsRead() {
   if (!window.__TAURI__) return null;
   try {
     const {readTextFile, exists} = window.__TAURI__.fs;
-    const {documentDir} = window.__TAURI__.path;
-    const fp = await documentDir() + STORAGE_DIR + '/' + STORAGE_FILE;
+    const {documentDir, join} = window.__TAURI__.path;
+    const fp = await join(await documentDir(), STORAGE_DIR, STORAGE_FILE);
     if (!(await exists(fp))) return null;
     return await readTextFile(fp);
-  } catch { return null; }
+  } catch (e) { logErr('fsRead', (e && e.message) ? e.message : String(e)); return null; }
 }
 
 async function _syncToFile() {
