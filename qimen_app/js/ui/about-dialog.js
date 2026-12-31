@@ -2,7 +2,7 @@
 import { logErr } from './error-log.js';
 
 // === 关于弹窗 ===
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
 const APP_AUTHOR = '地天泰';
 const APP_REPO = 'github.com/wrz1911/daojiayinpan';
 export function showAbout() {
