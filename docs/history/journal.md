@@ -200,3 +200,5 @@
 ### 5. 过两天回来继续更新时的注意点
 - 若要继续打**静默测试包**到手机，`.modtest` 已被卸载：需重新打 `modtest` debug 包装（会与正式包并存），装完记得恢复 `applicationId` / `strings.xml`；若用户满意也可继续用正式签名包 `install -r` 更新正式包（保留数据）。
 - 若测试数继续增加，README 徽章与正文中的 `103` 与 `AGENTS.md` 中的测试数属快照数字，可按 `npm test` 实跑更新（非硬锁测试）。
+
+> **2026-12-31 23:59 补记（Pages 缓存修复）**：v1.6.0 发布后用户反馈「GitHub 网页端好像没有更新」，排查确认服务端 `gh-pages`（commit `168785f`）与线上 bundle 已含新代码（`taiji-hold-off`/`openExternal`/`stateYg` 均在），根因是 Pages `max-age=600` + 固定文件名 `qimen_bundle.min.js` 导致浏览器用本地旧缓存。已直接给 `gh-pages` 分支 HTML 与根跳转注入 `?v=1.6.0` 与 `Cache-Control: no-cache` 推送生效（线上已验证含 `?v=1.6.0`），并把该缓存破除逻辑固化进 `.github/workflows/release.yml` 的 `Prepare Pages` 步骤（以后发版 CI 自动带版本参数，无需重推 tag 或重跑编译）。

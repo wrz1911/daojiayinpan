@@ -262,6 +262,7 @@ jobs:
             WebView2Loader.dll
           generate_release_notes: true
       - name: Prepare Pages
+        shell: bash
         run: |
           mkdir -p pages/v1 pages/qimen_app/css pages/qimen_app/js
           cp *.exe pages/v1/ 2>/dev/null || true
@@ -277,6 +278,12 @@ jobs:
           cp qimen_app/css/yinpan_app.min.css pages/qimen_app/css/yinpan_app.css
           cp qimen_app/js/qimen_bundle.min.js pages/qimen_app/js/
           cp qimen_app/js/gong_detail_data.js pages/qimen_app/js/
+          # 缓存破除: GitHub Pages 固定下发 max-age=600, 固定文件名 bundle/css 会被浏览器用旧缓存;
+          # 给 Pages 产物 HTML 的 JS/CSS 引用与根跳转 URL 注入当前版本号 ?v=${VER} + HTML no-cache(仅作用于 Pages 目录, 不动桌面 web/ 包)
+          VER="${GITHUB_REF_NAME#v}"
+          sed -i "s|href=\"css/yinpan_app.css\"|href=\"css/yinpan_app.css?v=${VER}\"|g; s|src=\"js/qimen_bundle.min.js\"|src=\"js/qimen_bundle.min.js?v=${VER}\"|g" pages/qimen_app/yinpan.html
+          sed -i 's|<meta charset="UTF-8">|<meta charset="UTF-8"><meta http-equiv="Cache-Control" content="no-cache">|g' pages/qimen_app/yinpan.html
+          sed -i "s|url=qimen_app/yinpan.html|url=qimen_app/yinpan.html?v=${VER}|g" pages/index.html
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:

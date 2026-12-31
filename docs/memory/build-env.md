@@ -88,6 +88,7 @@
 
 ## 网页部署（GitHub Pages 与内网 nginx）
 
+- **GitHub Pages 缓存破除（2027 跨年 v1.6.0 实测踩坑修复）**：Pages 固定下发 `cache-control: max-age=600`（10 分钟强缓存），而 `yinpan.html` 若引用固定文件名 `js/qimen_bundle.min.js` / `css/yinpan_app.css`，浏览器在缓存期内根本不发请求（即便服务端 `gh-pages` 已部署新代码，用户打开仍像「网页端没更新」）。**现行方案**：CI `release.yml` 的 `Prepare Pages` 步骤给 `pages/qimen_app/yinpan.html` 的 CSS/JS 引用与根 `pages/index.html` 跳转目标自动注入 `?v=${VER}` 版本参数，并给 HTML 加 `<meta http-equiv="Cache-Control" content="no-cache">`（**仅作用于 Pages 产物目录，不动桌面 Tauri `web/` 拷贝避免协议解析 query 差异**）。紧急手动破除时改 `gh-pages` 分支 HTML 推一个 commit 即可（推 `gh-pages` 分支不会触发 Release CI，Pages 约 40s 完成部署）。
 - **GitHub Pages（正式网页）**：仓库 Pages 源已配置为 `gh-pages` 分支根目录（仓库级一次性设置，已完成；`peaceiris/actions-gh-pages` 只推分支不会替仓库开启 Pages）。CI `release` job 自动部署并自检：带重试拉线上 `qimen_bundle.min.js` 断言包含 `"<版本号>"` 版本串。
   - ⚠️ 自检必须断言版本字符串而非 `APP_VERSION=`（esbuild 会 mangle 变量名）。
 - **内网 nginx（可选，仅内网可达时）**：`python3 scripts/deploy-web.py`（需 Python `paramiko`；`npm run deploy:web`）。
