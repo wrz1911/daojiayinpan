@@ -157,6 +157,11 @@ npm run release -- X.Y.Z      # 正式发版入口(仅在用户明确指示发�
 | `border-collapse` 表格格线改浅后多标记开启时文字「跨宫连读」 | Chromium 在非整数 DPR（如 2.625）下会把 collapsed border 宽度对齐物理像素，实测 `td` `borderTopWidth` 计算值为 `2/2.625 = 0.761905px`（2 物理像素）——细线只能靠颜色对比度撑辨识度；若把宫格内格线改浅（如浅玉灰），开启地八神/人八神后每行「地盘干+地八神+门」三字并列会看着像跨宫连成一串。内格线保持足够对比度（当前浅 `#5d7a72` / 深 `rgba(110,165,156,0.52)`）；表格外框画 `outline` 不画 `table` border，保持 `td` 宽度零影响且不被相邻白底遮边。另：无窗口 swiftshader 模拟器深色截图偶尔把中宫太极 `mask` 光晕纹理错绘到邻宫（真机 GPU 截图无此现象），遇此类「暗影块」先拍真机核对勿盲改 CSS |
 | 在 Android 上仍用旧 `content.setPadding` + `CONSUMED` 或指望 `env(safe-area-inset-bottom)` 做全屏安全区 | **2026-12-31 全屏 edge-to-edge 实测架构（已取代旧写法，后续勿退回）**：Android 15 targetSdk 35 下 `setStatusBarColor` 被系统忽略，且 SystemUI 对未延伸窗口强制画不透明保护底色（浅 `#FAFAFA` / 深 `#303030`），App 容器背景刷色完全染不到。现代实现：`MainActivity`（`scripts/build-android.sh` heredoc 模板）用 `applyFullBleedInsets()` 清掉 `DecorView` 与父链 padding（`DecorView` 自身有 `padTop=状态栏高`，实测根因在此）并**透传 `WindowInsets` 绝不消费**，让 WebView 铺满全屏；同时由原生 `WindowInsets` 把 `sys.top`/`sys.bottom` 换算 CSS px 注入 `<html>` 变量 `--native-safe-top` / `--native-safe-bottom`（Chromium 的 `env(safe-area-inset-bottom)` 实测返回 0 不可靠，故原生精确注入）。前端 CSS `:root` 定义 `--native-safe-*: 0px` 默认值（桌面自动为 0）并派生 `--topbar-h`/`--bottombar-h` 单一变量驱动 `#topBar`/`#bottomBar`/`body`/命理 `--topbar-h` 吸顶，背景色 `#d5efe6`（浅）/`#131f2e`（深）从状态栏到顶栏、从底栏到手势条同色无缝。铁律二：统一块禁止再写 `-webkit-` 冗余前缀或 `var(env())` 多层回退垫片 |
 
+## 前端动画性能与功耗实测基准（2026-12-31 模拟器 + Firefox 实测）
+
+- **背景画布（`ui/compass-bg.js`）**：节流目标约 12fps，Android 15 模拟器实测前台 2 秒绘制 25 次（12.5fps）达标；页面隐藏（`document.hidden` + `visibilitychange`）650ms 内绘制 **0 次**（完全停止零耗电），回前台准时恢复；`prefers-reduced-motion` 下经真实 Firefox `ui.prefersReducedMotion=1` 验证两次采样像素 hash 完全一致（静态零重绘）。注意 Android WebView 不支持 CDP `Emulation.setEmulatedMedia` 的 `prefers-reduced-motion` feature，也不能靠改 `animator_duration_scale` 触发，验证 reduce 用 Firefox `ui.prefersReducedMotion` 或单测 mock MediaQueryList。
+- **View Transition 快照开销环境差异**：无窗口 swiftshader（软件 GPU）模拟器上，`startViewTransition` 切盘平均帧间隔 29.6ms（最大 117ms），纯同步切盘平均 24ms（最大 83ms）——差值主要是软件光栅化全屏快照位图的开销，**不代表真机硬件 GPU 的光栅化耗时**；勿因模拟器软件跑分擅自砍掉已落地的 `startViewTransition` 切盘/换时辰特性，性能争议以真机硬件 GPU 数据为准。减少快照负担的有效手段是「VT 期间不叠加宫格入场动画」（已落地 `isNativeViewTransitionRunning` 去重）和只给必要小组件设 `view-transition-name`（当前仅盘型选中胶囊 `pan-type-pill`）。
+
 ## 维护约定
 
 - `AGENTS.md` 保持精简：顶部只放目标边界与两条不变铁律，下方放操作纪律、现行坑与命令；**`docs/memory/` 只放现行仍有效的踩坑细节**，被推翻的方案与试错流水移入 `docs/history/`。
