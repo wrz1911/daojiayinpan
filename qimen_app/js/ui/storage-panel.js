@@ -15,6 +15,10 @@ import { playSoftFadeIn } from './motion.js';
 import { showToast } from './toast.js';
 import { lightTap } from './haptics.js';
 
+// 历史抽屉内的筛选标签状态(仅影响抽屉显示, 与「当前盘保存 mode」完全隔离):
+// 原实现直接改写宿主 _saveMode, 导致在抽屉点「全部/刻盘」筛选后保存记录 mode 被污染为空或错值、回放切错盘型。
+let _historyFilter = '';
+
 export const STORAGE_KEY = 'qimen_saved';
 const STORAGE_FILE = 'backups.json';
 const STORAGE_DIR = 'qimen';
@@ -40,7 +44,7 @@ function _laterHide(el, prop, val, ms) {
 export function createStoragePanel(deps) {
   const {
     getTime, getPanType, setPanType, restoreTime,
-    getSaveMode, setSaveMode, getXju, setXju, getMlVals, setMlVals,
+    getSaveMode, getXju, setXju, getMlVals, setMlVals,
     getXpRecord, restoreXp, getNongliFull, getPalaces, getShenAbbr,
     renderBottomBar, bindActionButtons, fixAlign,
     mingliChart, renderMingli, renderMingliInputs, mingliYun, mingliFixLayout, setMingliData,
@@ -187,15 +191,12 @@ function _doSave() {
   let panWrap = document.getElementById('panWrap');
   if (!panWrap) { _closeSheet(); return; }
   let panHTML = panWrap.innerHTML;
-  // 时间串不再从 #dateTime 读 —— 该行已删(公历与顶部选择器重复), 农历改由 renderPan
-  // 存到 window._nongliFull。params 里本就有 year/month/day/hour/minute 完整参数。
+  // 时间串由 getTime() 的完整年月日时分生成, 农历取 panState().nongliFull(getNongliFull 读取器), 不读 DOM innerText
   const { Y, M, D, hr, mn } = getTime();
   let _p2 = function(v){ return String(v).padStart(2,'0'); };
   let timeStr = Y+'-'+_p2(M)+'-'+_p2(D)+' '+_p2(hr)+':'+_p2(mn)+':00';
   if (getNongliFull()) timeStr += ' ('+getNongliFull()+')';
-  /* ★ 命理记录必须把**性别/姓名**一起存进 params: 回放时要按同一组参数重算命理盘,
-     才能恢复数据对象 window._mlData(见 loadSaved)。此前只存时间 —— 回放后只有视觉
-     DOM 被换回, 数据对象仍是上一张盘, 点大运/流年/流月就整表串到别的盘上(且不报错)。 */
+  /* 命理记录把性别/姓名一起存进 params: 回放时按同一组参数重算并同步 setMingliData 数据对象。 */
   let _mlGEl = document.getElementById('mlGender'), _mlNEl = document.getElementById('mlName');
   const { deg: _xjuDegSaved, year: _xjuYearSaved } = getXju();
   let params = {year:Y, month:M, day:D, hour:hr, minute:mn, panType:getPanType(),
@@ -232,6 +233,8 @@ function _doSave() {
 function showSavedList() {
   let sheet = document.getElementById('bottomSheet');
   if (sheet && sheet.style.display === 'block') { _closeSheet(); return; }
+  // 每次从底栏打开抽屉默认筛选当前盘型(与原默认视图一致), 之后抽屉内切换只改私有 _historyFilter
+  _historyFilter = getSaveMode() || '';
   _renderHistorySheet();
 }
 
@@ -239,7 +242,7 @@ function _renderHistorySheet(isRefresh = false) {
   try {
     let saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     let modeLabels = {shi:'时盘', ke:'刻盘', xin:'心盘', shanxiang:'山向', chuanren:'穿壬', mingli:'命理'};
-    let filtered = getSaveMode() ? saved.filter(r => r.mode === getSaveMode()) : saved;
+    let filtered = _historyFilter ? saved.filter(r => r.mode === _historyFilter) : saved;
     let h = '<div style="padding:16px 16px 0">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
       '<span style="font-weight:bold;font-size:16px">排盘历史 <span style="font-size:11px;color:var(--c-text-4)">('+filtered.length+'条'+(filtered.length!==saved.length?'/共'+saved.length+'条':'')+')</span></span>' +
@@ -249,9 +252,9 @@ function _renderHistorySheet(isRefresh = false) {
       '<span id="sheetCloseX2" style="cursor:pointer;font-size:20px;color:var(--c-text-4)">&times;</span>' +
       '</span></div>';
     h += '<div id="sheetFilters" style="padding:6px 0;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--c-gray-bg);margin-bottom:4px">';
-    let allModes = [{k:'',v:'全部'},{k:'shi',v:'时盘'},{k:'ke',v:'刻盘'},{k:'xin',v:'心盘'},{k:'shanxiang',v:'山向'},{k:'chuanren',v:'穿壬'}];
+    let allModes = [{k:'',v:'全部'},{k:'shi',v:'时盘'},{k:'ke',v:'刻盘'},{k:'xin',v:'心盘'},{k:'shanxiang',v:'山向'},{k:'chuanren',v:'穿壬'},{k:'mingli',v:'命理'}];
     allModes.forEach(m => {
-      let isActive = getSaveMode() === m.k || (!m.k && !getSaveMode());
+      let isActive = _historyFilter === m.k;
       h += '<span class="sheetFilterBtn" data-mode="'+m.k+'" style="cursor:pointer;padding:2px 8px;border-radius:10px;font-size:12px;'+(isActive?'background:var(--c-btn-bg);color:var(--c-btn-fg)':'background:var(--c-bg);color:var(--c-text-2)')+'">'+m.v+'</span>';
     });
     h += '</div></div>';
@@ -342,7 +345,7 @@ function _delRecord(idx) {
 }
 
 function _filterHistory(mode) {
-  setSaveMode(mode || '');
+  _historyFilter = mode || '';
   _renderHistorySheet(true);
 }
 
@@ -356,7 +359,8 @@ function loadSaved(i) {
     restoreTime(p);
     // 自动切换到对应模块
     let modeMap = {shi:1, ke:2, xin:3, shanxiang:4, chuanren:5, mingli:6};
-    let targetType = modeMap[r.mode] || 1;
+    let ptNum = parseInt(p.panType, 10);
+    let targetType = (ptNum >= 1 && ptNum <= 6) ? ptNum : (modeMap[r.mode] || 1);
     if (targetType !== getPanType()) {
       let radio = document.querySelector('input[name="panType"][value="'+targetType+'"]');
       if (radio) { radio.checked = true; setPanType(targetType); }
@@ -427,7 +431,6 @@ function loadSaved(i) {
     if (r.mode === 'xin' && r._xpData) {
       restoreXp(r);
     }
-    if (r.mode) setSaveMode(r.mode);
     renderBottomBar();
     bindActionButtons();
     setTimeout(fixAlign, 50);

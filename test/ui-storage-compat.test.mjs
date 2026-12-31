@@ -267,3 +267,82 @@ test('排盘历史空状态引导与回放成功 Toast: 区分全空/筛选空, 
   assert.equal(toast.style.pointerEvents, 'none', 'Toast 保持穿透点击不遮挡');
   w.localStorage.removeItem('qimen_saved');
 });
+
+
+test('历史筛选状态与保存 mode 隔离: 筛选「全部/其他类」后保存记录 mode 仍为当前盘型, 补命理筛选胶囊, 回放按 params.panType 准确切盘', async (t) => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  t.after(() => { try { w.localStorage.removeItem('qimen_errlog'); w.localStorage.removeItem('qimen_saved'); } catch {} try { w.close(); } catch {} });
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.scrollTo = () => {};
+  w.alert = () => {};
+  w.confirm = () => true;
+  w.eval(bundle);
+  await sleep(180);
+
+  w.localStorage.removeItem('qimen_saved');
+  // 切到刻盘(panType=2)并保存一条基准记录
+  w.document.querySelector('input[name="panType"][value="2"]').click();
+  await sleep(80);
+  w.document.getElementById('barSaveBtn').click();
+  await sleep(30);
+  w.document.getElementById('sheetSaveName').value = '刻盘记录Ke1';
+  w.document.getElementById('sheetSaveBtn').click();
+  await sleep(360);
+
+  // 打开历史 -> 点「全部」筛选胶囊(原实现会把 _saveMode 改成 '') -> 关掉抽屉再保存第二条刻盘记录
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(40);
+  w.document.querySelector('#sheetFilters [data-mode=""]').click();
+  assert.equal(w.document.querySelectorAll('#sheetFilters [data-mode="mingli"]').length, 1, '筛选胶囊中包含「命理」项');
+
+  // 顺便点一下「时盘」筛选胶囊测试非当前类筛选
+  w.document.querySelector('#sheetFilters [data-mode="shi"]').click();
+  assert.equal(w.document.querySelector('#bottomSheet').style.display, 'block', '原地筛选刷新后抽屉保持打开');
+  // 用返回键关闭抽屉(走关闭栈)
+  w.__uiHandleBack();
+  await sleep(350);
+
+  w.document.getElementById('barSaveBtn').click();
+  await sleep(30);
+  w.document.getElementById('sheetSaveName').value = '刻盘记录Ke2_筛选后';
+  w.document.getElementById('sheetSaveBtn').click();
+  await sleep(360);
+
+  const saved = JSON.parse(w.localStorage.getItem('qimen_saved'));
+  assert.equal(saved.length, 2);
+  assert.equal(saved[0].mode, 'ke', '筛选历史后保存的刻盘记录 mode 仍为 ke(不被筛选标签污染)');
+  assert.equal(saved[0].params.panType, 2, 'params.panType 为 2');
+
+  // 切到心盘(panType=3)打开历史点「全部」, 回放「刻盘记录Ke1」(索引 1) -> 正确切回刻盘
+  w.document.querySelector('input[name="panType"][value="3"]').click();
+  await sleep(80);
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(40);
+  // 心盘下默认筛选心盘(空), 点「全部」显示 2 条
+  w.document.querySelector('#sheetFilters [data-mode=""]').click();
+  assert.equal(w.document.querySelectorAll('#sheetHistoryList .sheetLoadBtn').length, 2, '全部筛选显示两条刻盘记录');
+  w.document.querySelector('#sheetHistoryList .sheetLoadBtn[data-idx="1"]').click();
+  await sleep(120);
+  assert.equal(w.document.querySelector('input[name="panType"]:checked')?.value, '2', '回放刻盘存档准确切回刻盘 radio');
+
+  // 模拟历史曾被旧 bug 污染为 mode: '' 但 params.panType=2 的存量坏记录, 回放也能切对盘型
+  const cur = JSON.parse(w.localStorage.getItem('qimen_saved'));
+  cur[1].mode = '';
+  w.localStorage.setItem('qimen_saved', JSON.stringify(cur));
+  w.document.querySelector('input[name="panType"][value="3"]').click();
+  await sleep(80);
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(40);
+  w.document.querySelector('#sheetFilters [data-mode=""]').click();
+  w.document.querySelector('#sheetHistoryList .sheetLoadBtn[data-idx="1"]').click();
+  await sleep(120);
+  assert.equal(w.document.querySelector('input[name="panType"]:checked')?.value, '2', '旧 mode 空但 params.panType=2 的记录回放仍优先按 panType 切回刻盘');
+  assert.equal(w.localStorage.getItem('qimen_errlog'), null, '全程零错误日志');
+});

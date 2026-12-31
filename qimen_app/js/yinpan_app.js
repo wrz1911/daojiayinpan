@@ -525,7 +525,6 @@ const _storagePanel = createStoragePanel({
     setSessionTime(Y, M, D, hr, mn);
   },
   getSaveMode: () => _saveMode,
-  setSaveMode: (m) => { _saveMode = m; },
   getXju, setXju,
   getMlVals: () => _mlVals,
   setMlVals: (v) => { _mlVals = v; },
