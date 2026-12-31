@@ -141,6 +141,17 @@
   - **安卓子进程限制（phantom process killer）**：rustc/clang 并行编译 fork 子进程多，必须确认 iDroid 初始引导的「解除安卓子进程限制（Allow processes）」已完成，否则编译中途被系统杀进程。
   - **资源与稳定性**：macOS guest 官方要求 65GB 空闲磁盘（固件下载约 14GB），双架构 Rust `target/` 还需额外预留 10GB+；长时间编译少开重图形窗口（已知 WindowServer IOSurface 耗尽崩溃风险：[Issue #5394](https://github.com/tiann/iDroid/issues/5394)）。
   - **任何往这台手机 iDroid 内装工具链/编译的正式动作前先与用户确认时机，绝不频繁打扰手机前台，绝不 push/tag/触发 CI。**
+
+#### x86 Mac 本地临时验证工具链已搭好（2026-12-31 实测编译 Universal zip 成功）
+
+- **已装工具链（全在用户目录免 sudo，macOS 26.7.3 + Xcode 26.5）**：
+  - Node `v26.15.1` + npm `11.21.3` 在 `~/opt/node26/bin`；Rust `1.101.0 stable` 在 `~/.cargo/bin`（已装 `x86_64-apple-darwin` 与 `aarch64-apple-darwin` 双 target）；
+  - `~/.zprofile` 已加 PATH；`~/.cargo/config.toml` 已配置 **rsproxy sparse 镜像**（`static.rust-lang.org` 与 `github.com` 在该 NAT 内 DNS 解析不通，crates/工具链下载走 `https://rsproxy.cn` 完全正常，Rust 工具链安装也需 `RUSTUP_DIST_SERVER=https://rsproxy.cn`）。
+  - **网络拓扑**：x86 Mac 是 QEMU SLIRP NAT（guest `10.0.2.15`），访问本机 Arch 宿主用 `http://10.0.2.2:<端口>`（实测 200）；iDroid 手机里的 ARM macOS 共享手机 Wi-Fi `192.168.1.4`，访问本机有线 IP 用 `http://192.168.1.2:<端口>`。
+- **本地源码与编译脚本**：`~/qimen-src`（由本机 `git archive HEAD` 导出经 scp 传入，**不依赖 push**）；一键编译脚本在 Mac 的 `/tmp/qimen-build.sh`（npm install → build:bundle → 备 `web/` → `npx tauri build --target universal-apple-darwin --bundles app` → `lipo -info` 校验双 slice → `ditto` 打 `~/qimen-dist/yinpan_macos_universal.zip`）。增量重编只改前端时无需重编 Rust，直接覆盖 `~/qimen-src/qimen_app/` 文件即可秒级预览。
+- **Mac 原生 WKWebView 离屏截图工具（无需屏幕录制权限、无需前台窗口）**：`mac:/tmp/wkv_shot`（源码 `/tmp/wkv_shot.swift`），用法 `/tmp/wkv_shot <url> <out.png> <w> <h> <dark:0|1> [evalJS]`，直接调系统 `WKWebView` 渲染保存 PNG（比 `screencapture` 可靠，后者在 SSH 无 TCC 录屏权限时报 `could not create image from display`）。
+- **本机临时 HTTP 分发服务**：`192.168.1.2:18888`（Python `http.server`，目录 `/home/wrz/qimen-dist-http/`，内放 `yinpan_macos_universal.zip` 与 `index.html`/`info.txt`），供 iDroid 的 ARM macOS 下载 zip 解压测试。
+- **图标重大修复**：原仓库 `src-tauri/icons/icon.icns` 其实是 256×256 PNG 直接改后缀伪装的假 ICNS（`iconutil` 解析失败，Dock/Finder 无法正常识别显示，正式 CI 出包也会中招）！现已重绘「玉青超椭圆底托 + 金色罗盘刻度环 + 青玉墨调太极双鱼」图标并用 macOS `iconutil -c icns` 生成含 10 尺寸（16~1024 Retina）的标准 `icon.icns` 替换，同步更新了 `src-tauri/icons/` 下对应 PNG（根目录 `icon.png` 属 Android 图标未动）。本地替换 `.app` 内资源后需 `codesign --force --deep --sign -` 重签 ad-hoc 并 `touch`/`lsregister` 刷新 Dock 图标缓存。
 ### macOS 远程调试环境（用户 2026-12-31 提供与补充，备查，非紧急任务）
 
 - **入口与分工**：内网 Mac 可直接 `ssh mac` 免密登录（已实测连通）；**Windows 构建不用本机管，留给 GitHub CI**。
