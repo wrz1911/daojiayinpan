@@ -3,15 +3,20 @@
  * 按后天八卦八宫环顺序(巽4→离9→坤2→兑7→乾6→坎1→艮8→震3)错峰点亮各宫。
  * 关键纪律: 绝不直接对 <td> 播 transform —— 对 table-cell 加 transform 会把它提升为独立合成层,
  * 破坏 border-collapse 表格边框并导致相邻宫格背景/光晕层错位重绘(实测深色系下离9宫出现光晕错位块)。
- * 改为只对宫格内部的普通内容容器(.pan-cell div)播入场动画: 表格骨架、宫格边框与位置纹丝不动,
- * 宫内神星门干文字像布阵般错峰浮现, 且动画结束后 getBoundingClientRect 布局完全未受干扰。
+ * 改为只对宫格内部的普通内容容器(.pan-cell div)播入场动画: 表格骨架、宫格边框与位置纹丝不动。
+ * 若当前正处于原生 View Transition 快照过渡中(motion.js), 跳过本入场动画 —— 避免新快照截到半透明宫格导致发灰。
  */
+import { isNativeViewTransitionRunning } from './motion.js';
 
 const RING_GONGS = [4, 9, 2, 7, 6, 1, 8, 3];
 
 export function playGridEntrance(onDone) {
-  if (typeof document === 'undefined' || typeof window === 'undefined') { if (onDone) onDone(); return; }
-  if ((window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { if (onDone) onDone(); return; }
+  if (typeof document === 'undefined' || typeof window === 'undefined'
+      || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      || isNativeViewTransitionRunning()) {
+    if (onDone) onDone();
+    return;
+  }
 
   let played = 0;
   RING_GONGS.forEach((g, idx) => {

@@ -350,6 +350,51 @@ test('motion: playDialogExit 无 animate 同步移除、WAAPI 完成后移除、
   }
 });
 
+test('motion + pan-anim: 原生 View Transition 运行期间状态标志正确且跳过重复宫格入场, 超时兜底复位', async () => {
+  const { withViewTransition, isNativeViewTransitionRunning } = await import('../qimen_app/js/ui/motion.js');
+  const { playGridEntrance } = await import('../qimen_app/js/ui/pan-anim.js');
+  const prevWin = globalThis.window, prevDoc = globalThis.document;
+  let finishedResolvers = [];
+  globalThis.window = { matchMedia: () => ({ matches: false }), navigator: { userAgent: 'Mozilla/5.0 Chrome/124.0.0.0 Safari/537.36' } };
+  globalThis.document = {
+    startViewTransition(cb) {
+      cb();
+      const finished = new Promise((res) => { finishedResolvers.push(res); });
+      return { finished, skipTransition() {} };
+    },
+  };
+  try {
+    assert.equal(isNativeViewTransitionRunning(), false);
+    withViewTransition(() => {});
+    assert.equal(isNativeViewTransitionRunning(), true, '原生 VT 创建后立即标记运行中');
+
+    // 运行期间 playGridEntrance 跳过 .pan-cell.animate 但同步执行 onDone
+    let animatedCount = 0, doneCount = 0;
+    const fakeGong = { closest: () => null, querySelector: () => ({ animate: () => { animatedCount++; } }), animate: () => {} };
+    globalThis.document.querySelectorAll = () => [fakeGong];
+    playGridEntrance(() => { doneCount++; });
+    assert.equal(animatedCount, 0, '原生快照 VT 运行时不再叠加 WAAPI 宫格入场动画');
+    assert.equal(doneCount, 1, '跳过入场时 onDone(阴干对齐保险)立即同步执行');
+
+    // finished resolve 后标志复位并恢复入场动画
+    finishedResolvers.forEach(r => r());
+    await sleep(5);
+    assert.equal(isNativeViewTransitionRunning(), false, 'transition finished 后运行标志复位');
+    playGridEntrance(() => { doneCount++; });
+    assert.ok(animatedCount > 0, '非 VT 状态下正常播放宫格入场');
+    assert.equal(doneCount, 1, '正常入场播放时不提前触发 onDone');
+
+    // 超时兜底: finished 永不 resolve 时 600ms 后标志也复位
+    withViewTransition(() => {});
+    assert.equal(isNativeViewTransitionRunning(), true);
+    await sleep(680);
+    assert.equal(isNativeViewTransitionRunning(), false, 'finished 挂起时 600ms 超时兜底自动清理标志');
+  } finally {
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+  }
+});
+
 test('haptics: isHapticTriggerTarget 与 installHapticFeedback 仅在真实可信指针按下主按钮时触发 10ms 震动', async () => {
   const { isHapticTriggerTarget, installHapticFeedback } = await import('../qimen_app/js/ui/haptics.js');
   const dom = new JSDOM('<div id="topBar"><label><input type="radio">时盘</label></div><div class="btn" id="b1">移星换斗</div><div id="yixinghuandouDIV"><div class="btn" id="subBtn">副盘按钮</div></div><select id="sel"></select><div id="plain">普通文字</div>', { url: 'http://localhost/' });

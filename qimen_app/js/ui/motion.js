@@ -13,6 +13,11 @@
 
 let _activeVT = null;
 
+/** 当前是否正在执行原生快照 View Transition(供 pan-anim 避免与快照过渡叠加双重入场动画) */
+export function isNativeViewTransitionRunning() {
+  return !!_activeVT;
+}
+
 export function prefersReducedMotion() {
   return !!(typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -56,6 +61,9 @@ export function withViewTransition(updateFn) {
   if (vt && vt.finished && typeof vt.finished.finally === 'function') {
     vt.finished.finally(() => { if (_activeVT === vt) _activeVT = null; }).catch(() => {});
   }
+  // 超时自清理兜底: 即便 finished Promise 在内核异常下挂起, 600ms 后也复位状态标志, 不永久抑制后续入场动画
+  const timer = setTimeout(() => { if (_activeVT === vt) _activeVT = null; }, 600);
+  if (timer && typeof timer.unref === 'function') timer.unref();
   return vt;
 }
 

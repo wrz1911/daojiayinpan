@@ -918,6 +918,12 @@ body.mode-mingli #mainDIV{ overflow: visible }
 @keyframes ui-vt-in { from { opacity: 0; } }
 ::view-transition-old(root){ animation: 150ms ease-out both ui-vt-out; mix-blend-mode: normal; }
 ::view-transition-new(root){ animation: 170ms ease-out both ui-vt-in; mix-blend-mode: normal; }
+/* 顶栏选中盘型胶囊共享元素转场(同一时刻 radio 互斥只有一个 :checked, 不会重名冲突):
+   切盘时青玉选中胶囊像原生分段控件一样从旧位置滑移到新位置, 同时从 root 快照剥离消除旧胶囊半透明残影 */
+#topBar label:has(input[type=radio]:checked){ view-transition-name:pan-type-pill; }
+::view-transition-group(pan-type-pill){ animation-duration:240ms; animation-timing-function:cubic-bezier(0.22, 1, 0.36, 1); }
+::view-transition-old(pan-type-pill){ animation:150ms ease-out both ui-vt-out; mix-blend-mode:normal; }
+::view-transition-new(pan-type-pill){ animation:180ms ease-in both ui-vt-in; mix-blend-mode:normal; }
 
 /* 2. 整体页面绸缎底色: 浅色温润浅青玉织锦底(金线祥云与星宿在此底色上清晰显现); 深色玄青星夜 */
 html{ background:linear-gradient(140deg, #c4ece3 0%, #d9efe6 30%, #f3e2bf 64%, #bde7e1 100%) fixed; }
@@ -1278,7 +1284,8 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 
 /* 11. 减少动态效果无障碍降级 */
 @media (prefers-reduced-motion: reduce){
-  ::view-transition-old(root), ::view-transition-new(root),
+  ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(pan-type-pill),
+  ::view-transition-old(pan-type-pill), ::view-transition-new(pan-type-pill),
   #aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div,
   #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::after,
   #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::before,
