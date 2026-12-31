@@ -15,6 +15,7 @@ import { rotatePalaces, recalcPalaceMarks } from '../core/palace-rules.js';
 import { buildPaipanGrid, colorSpan, anGanColor } from './grid-view.js';
 import { showJinKouHelp, showXuanNvHelp } from './help-dialog.js';
 import { lightTap } from './haptics.js';
+import { prefersReducedMotion } from './motion.js';
 
 const CHANGSHENG = QM.CHANGSHENG;
 const CS_IDX = QM.CS_IDX;
@@ -104,11 +105,12 @@ export function showYixing() {
     recalcPalaceMarks(rotPalaces); // 顺转后门已变, 重算门迫与四害标记(此前漏算且只传了 mp 字段导致预览盘门迫不标红)
     let yxAgFn = g => { let a=cur['gong'+g]?cur['gong'+g].anGan||'':''; return a?(anGanColor)(a,g):''; };
     let gridHTML = buildPaipanGrid(rotPalaces, kg, maPosId, yxAgFn, {colorSpan:cs, noClick:true});
-    html += '<div class="tableTitle"><B>【顺转'+t+'宫】</B></div>' + gridHTML;
+    html += '<div class="yx-pan-card"><div class="tableTitle"><B>【顺转'+t+'宫】</B></div>' + gridHTML + '</div>';
   }
   div.style.display = 'block';
   syncToggleBtns();
    div.innerHTML = html;
+   playYxCardsCascade(div);
    if(firstShow) setTimeout(() => { let top=0,el=div; while(el){top+=el.offsetTop;el=el.offsetParent;} window.scrollTo({top:top-60,behavior:'smooth'}); }, 20);
    // 延迟对齐暗干，多次尝试确保渲染完成
   function alignYX() {
@@ -134,7 +136,23 @@ export function showYixing() {
 	      }
 	    }
 	  }
-	  setTimeout(alignYX, 10);
+  setTimeout(alignYX, 10);
+}
+
+/* 移星换斗七副盘画卷式错峰浮现: 纯 WAAPI 一次性动画(fill:'backwards' 播完零合成层残留, 不写内联 style, reduced-motion 跳过) */
+function playYxCardsCascade(container) {
+  if (!container || prefersReducedMotion() || typeof container.querySelectorAll !== 'function') return;
+  const cards = container.querySelectorAll('.yx-pan-card');
+  for (let i = 0; i < cards.length; i++) {
+    const el = cards[i];
+    if (typeof el.animate !== 'function') continue;
+    try {
+      el.animate(
+        [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 380, delay: i * 45, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+      );
+    } catch { /* 单卡动效失败不影响排盘显示 */ }
+  }
 }
 
 export function tianmenDihu() {

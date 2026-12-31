@@ -86,6 +86,18 @@ test('外圈互斥开关: 天门地户/神将/玄女互斥清场, 长生独立, 
   assert.equal(yxDiv.style.display, 'block');
   assert.equal(isOn('btn1'), true);
   assert.ok(yxDiv.innerHTML.includes('顺转1宫') && yxDiv.innerHTML.includes('顺转7宫'), '顺转 1~7 宫副盘完整渲染');
+  assert.equal(yxDiv.querySelectorAll('.yx-pan-card').length, 7, '七副顺转副盘各自包裹独立玉牌卡');
+  // 关掉再开, 拦截 animate 验证画卷错峰入场参数(delay 递增且不写内联 style)
+  w.document.getElementById('btn1').click();
+  await sleep(30);
+  const yxAnims = [];
+  const prevAni = w.HTMLElement.prototype.animate;
+  w.HTMLElement.prototype.animate = function (kf, opts) { yxAnims.push({ cls: this.className, kf, opts }); return { cancel() {}, finished: Promise.resolve() }; };
+  w.document.getElementById('btn1').click();
+  w.HTMLElement.prototype.animate = prevAni;
+  assert.equal(yxAnims.filter(a => a.cls === 'yx-pan-card').length, 7, '七张副盘玉牌卡均播放画卷入场动画');
+  assert.equal(yxAnims[0].opts.delay, 0);
+  assert.equal(yxAnims[6].opts.delay, 270, '第 7 张延迟 270ms 依次错峰浮现');
 
   // 7. 旧 window 挂载全部退出
   for (const k of ['tianmenDihu', 'shen12', 'showState', 'showYixing', 'clearWaipan', 'xuanNv16', 'applyZhuan', 'buildXuanNvMap', 'buildXuanNv4Map']) {

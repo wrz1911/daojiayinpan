@@ -1454,6 +1454,88 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   background-color:var(--c-bg);
   border-color:color-mix(in srgb, var(--c-theme) 14%, rgba(205,190,160,0.6));
 }
+
+/* 移星换斗 / 山向选局副盘: 每副独立温润玉牌卡、玉签标题横幅、清晰青玉外框与墨青细格线; 副盘留白中宫铺极淡玉青径向底纹(纯静态零耗电) */
+#yixinghuandouDIV .yx-pan-card{
+  margin:12px 0;
+  padding:0 6px 14px;
+  border-radius:14px;
+  background:color-mix(in srgb, var(--c-bg) 96%, var(--c-theme-bg));
+  border:1px solid color-mix(in srgb, var(--c-theme) 20%, rgba(222,173,104,0.36));
+  box-shadow:0 4px 18px rgba(10, 110, 100, 0.07);
+  overflow:hidden;
+}
+#yixinghuandouDIV .yx-pan-card > .tableTitle{
+  margin:0 -6px 14px !important;
+  padding:9px 0 8px !important;
+  border-top:none !important;
+  border-bottom:1px solid color-mix(in srgb, var(--c-theme) 16%, rgba(222,173,104,0.35)) !important;
+  line-height:1.4 !important;
+  font-size:15px;
+  letter-spacing:1px;
+  background:linear-gradient(90deg, color-mix(in srgb, var(--c-theme) 8%, transparent), color-mix(in srgb, rgba(222,173,104,1) 9%, transparent), color-mix(in srgb, var(--c-theme) 8%, transparent));
+}
+#yixinghuandouDIV .yx-pan-card table#pan,
+#xiangjuDIV .xj-pan table#pan{
+  outline:1.5px solid color-mix(in srgb, var(--c-theme) 68%, rgba(222,173,104,0.85)) !important;
+}
+#yixinghuandouDIV .yx-pan-card table#pan td[id^="gong"],
+#xiangjuDIV .xj-pan table#pan td[id^="gong"]{
+  border-color:#6f8d85;
+}
+@media (prefers-color-scheme: dark){
+  #yixinghuandouDIV .yx-pan-card{
+    background:color-mix(in srgb, var(--c-bg) 94%, rgba(13,194,179,0.12));
+    border-color:rgba(23, 201, 184, 0.26);
+    box-shadow:0 6px 20px rgba(0,0,0,0.28);
+  }
+  #yixinghuandouDIV .yx-pan-card table#pan td[id^="gong"],
+  #xiangjuDIV .xj-pan table#pan td[id^="gong"]{
+    border-color:rgba(110, 165, 156, 0.48);
+  }
+}
+/* 副盘中宫(第2行第2列空 td): 玉青淡金径向晕染底, 视觉上不再突兀空洞, 绝不旋转或循环动画 */
+#yixinghuandouDIV .yx-pan-card table#pan tr:nth-child(2) > td:nth-child(2),
+#xiangjuDIV .xj-pan table#pan tr:nth-child(2) > td:nth-child(2){
+  background-image:radial-gradient(circle at 50% 50%, rgba(13,194,179,0.10) 0%, rgba(222,173,104,0.06) 46%, transparent 74%) !important;
+}
+
+/* 山向选局面板包装与顶部年份/度数控制条统一玉牌质感 */
+#xiangjuDIV .xj-pan{
+  margin:12px 0 !important;
+  padding:0 6px 14px;
+  border-radius:14px;
+  background:color-mix(in srgb, var(--c-bg) 96%, var(--c-theme-bg));
+  border:1px solid color-mix(in srgb, var(--c-theme) 20%, rgba(222,173,104,0.36));
+  box-shadow:0 4px 18px rgba(10, 110, 100, 0.06);
+}
+#xiangjuDIV > div:first-child{
+  background:color-mix(in srgb, var(--c-bg) 94%, var(--c-theme-bg));
+  border:1px solid color-mix(in srgb, var(--c-theme) 18%, var(--c-border));
+  border-radius:11px;
+  padding:8px 10px !important;
+  margin-bottom:4px;
+}
+#xiangjuDIV input[type="radio"]{ accent-color:var(--c-theme); width:14px; height:14px; }
+#xiangjuDIV #xjuDeg{ border-radius:7px !important; transition:border-color .2s ease, box-shadow .2s ease; }
+#xiangjuDIV #xjuDeg:focus{ border-color:var(--c-theme) !important; box-shadow:0 0 0 3px rgba(13,194,179,0.14); outline:none; }
+#xiangjuDIV [data-xj-refresh]{
+  border-radius:999px !important;
+  padding:5px 16px !important;
+  background:linear-gradient(135deg, #0db5a6, #0b9588) !important;
+  color:#ffffff !important;
+  border-color:transparent !important;
+  box-shadow:0 3px 10px rgba(13, 181, 166, 0.22);
+  transition:transform .14s ease;
+}
+#xiangjuDIV [data-xj-refresh]:active{ transform:scale(0.96); }
+
+/* 命理盘顶部姓名/性别输入框聚焦青玉光晕 */
+#mlInputs input:focus, #name:focus, #gender:focus{
+  border-color:var(--c-theme) !important;
+  box-shadow:0 0 0 3px rgba(13,194,179,0.14) !important;
+  outline:none !important;
+}
 /* 穿壬/命理面板内的下拉框与输入框统一为精致细青边小圆角(压过内联样式, 不碰文字颜色) */
 #crInputs select, #mlInputs select, #mlInputs input{
   border:1px solid color-mix(in srgb, var(--c-theme) 28%, var(--c-border)) !important;
