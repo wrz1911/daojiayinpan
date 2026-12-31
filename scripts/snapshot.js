@@ -8,7 +8,7 @@
  * 用法:  node scripts/snapshot.js gen    生成/更新 docs/snapshots/pan-snapshots.json
  *        node scripts/snapshot.js        比对当前代码输出与已入库快照(退出码 0=一致)
  *
- * 依赖:  jsdom(devDependencies)。快照为纯数据层(window._palaces + 空亡/马星),
+ * 依赖:  jsdom(devDependencies)。快照为纯数据层(window.__debug.panState().palaces + 空亡/马星),
  *        不含 DOM/样式 —— 排版类回归不在此工具职责内。
  * 入库说明: 本脚本作为可持续使用的开发工具入库(区别于一次性 verify_* 调试脚本,
  *        后者按约定仍不入库) —— 快照若不入库、脚本不入库, 换机后两者皆失, 工具就失去意义。
@@ -51,22 +51,22 @@ async function boot() {
   w.eval(bundle);
   const set = (id, v) => { w.document.getElementById(id).value = v; };
   const pan = () => {
-    const p = w.window._palaces || w._palaces;
+    const p = w.__debug.panState().palaces;
     const out = { palaces: {} };
     if (p) for (const k of Object.keys(p)) {
       const c = p[k];
       out.palaces[k] = c ? { shen: c.shen, tian: c.tian, di: c.di, xing: c.xing, men: c.men, anGan: c.anGan } : null;
     }
-    out.kong = w.window._kongGongs || w._kongGongs || null;
-    out.ma = w.window._maPosId || w._maPosId || null;
+    out.kong = w.__debug.panState().kongGongs || null;
+    out.ma = w.__debug.panState().maPosId || null;
     return out;
   };
   const goto = (type, t) => {
     const rb = w.document.querySelector(`input[name=panType][value="${type}"]`);
-    if (rb) { rb.checked = true; w.setPanType(type); }
+    if (rb) { rb.checked = true; w.__debug.setPanType(type); }
     if (t) { set('selYear', String(t.y)); set('selMonth', String(t.m)); set('selDay', String(t.d));
              set('selHour', String(t.h)); set('selMin', String(t.min)); }
-    w.doPan();
+    w.__debug.doPan();
   };
   return { w, set, pan, goto };
 }

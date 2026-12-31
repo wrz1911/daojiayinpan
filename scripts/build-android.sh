@@ -1,38 +1,39 @@
 #!/bin/bash
-# 阴盘奇门遁甲 · 本地 Android 构建(一体化) —— Linux 版
+# 阴盘奇门遁甲 · Android 一体化构建(本地与 CI 共用, Capacitor 9 适配版)
 # ------------------------------------------------------------------
-# 与 scripts/build-android.ps1 **逻辑一一对应**(步骤编号刻意保持一致, 便于两边同步维护)。
-# 把 CI 的 android job 在本地复现成一条命令, 并自动处理国内网络必须的两处镜像/超时配置
-# (android/ 是生成目录、不入库, 每次 `cap add android` 都会重建, 所以补丁必须每次重打)。
-#
+# 本地与 CI 统一调用本脚本, 避免两份补丁漂移。
 # 用法:
-#   npm run build:android                  # 出 debug 包(无需签名)
-#   npm run build:android -- --release     # 出 release 包(需 keystore, 见下)
-#   npm run build:android -- --skip-web    # 跳过 www 资源准备(仅重编译)
-#   npm run build:android -- --no-deploy   # 跳过推送到内网服务器
+#   npm run build:android                          # debug APK
+#   npm run build:android -- --release             # release 签名 APK(需 keystore 与口令)
+#   npm run build:android -- --release --no-deploy # 不推内网
+#   CI: bash scripts/build-android.sh --release --ci
+#     (--ci 使用官方软件源、跳过国内镜像替换与内网部署)
 #
-# release 包的前置条件(二者都不入库, 需自行准备):
-#   · qimen-release.keystore                 —— 项目正式签名密钥(仓库根或 android/ 下)
-#   · qimen-signing.properties 中的
-#     QIMEN_STORE_PASSWORD / QIMEN_KEY_PASSWORD
-#   缺任一者时本脚本会明确拒绝打 release, 而不是产出一个签名不对的包。
+# 签名材料来源(不入库):
+#   · keystore: android/qimen-release.keystore 或仓库根 qimen-release.keystore(自动搬入)
+#   · 口令: 环境变量 QIMEN_STORE_PASSWORD / QIMEN_KEY_PASSWORD, 或 android/gradle.properties, 或根目录 qimen-signing.properties
 set -uo pipefail
 
-# ---------- 参数 ----------
-RELEASE=0; SKIP_WEB=0; NO_DEPLOY=0
+RELEASE=0; SKIP_WEB=0; NO_DEPLOY=0; CI_MODE=0
 usage() { awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"; exit 0; }
 for arg in "$@"; do
   case "$arg" in
-    # 同时接受 PowerShell 风格(-Release)与 GNU 风格(--release), 便于 npm 统一透传
     -Release|--release|release) RELEASE=1 ;;
     -SkipWeb|--skip-web|skip-web) SKIP_WEB=1 ;;
     -NoDeploy|--no-deploy|no-deploy) NO_DEPLOY=1 ;;
+    --ci|--CI|ci) CI_MODE=1; NO_DEPLOY=1 ;;
     -h|--help|help) usage ;;
-    *) echo "未知参数: $arg (可用: --release --skip-web --no-deploy)"; exit 2 ;;
+    *) echo "未知参数: $arg"; exit 2 ;;
   esac
 done
 
-# ---------- 输出 ----------
+# 工具链版本(2026-12-31 全面升级到最新正式版)
+GRADLE_VERSION="9.9.4"
+AGP_VERSION="9.5.3"
+MIN_SDK="34"       # Android 14(客户设备均在 Android 14 及以上)
+TARGET_SDK="37"
+COMPILE_SDK="37"
+
 if [ -t 1 ]; then
   C_CYAN=$'\033[36m'; C_GREEN=$'\033[32m'; C_GRAY=$'\033[90m'
   C_RED=$'\033[31m'; C_YELLOW=$'\033[33m'; C_WHITE=$'\033[97m'; C_RST=$'\033[0m'
@@ -48,50 +49,34 @@ Die()  { Bad "$*"; exit 1; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-
-# python 解释器(图标生成/版本号解析用): Debian 系叫 python3, 老发行版可能只有 python
 PY="$(command -v python3 || command -v python || true)"
-
-# 判定"目录下存在可执行文件 x" —— Windows 上可执行文件带 .exe 后缀, Git Bash 的 -x
-# 不认无扩展名形式, 故两种都试(2026-10-04 Windows 构建链修复)。
 has_exe() { [ -x "$1" ] || [ -x "$1.exe" ]; }
-
-# Git Bash(MSYS) 下把 POSIX 路径(/d/src/...)转成 Windows 路径, 用于**作为参数**传给
-# 原生 python.exe 的场合 —— MSYS 不转换引号内文本。Linux 无 cygpath 时原样返回。
-to_native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 
 # ---------- 0. 环境 ----------
 Step '环境检查'
-# JAVA_HOME: 环境变量优先, 否则探测常见 JDK 安装位置(2026-09-28 升 JDK 27)
 if [ -z "${JAVA_HOME:-}" ] || ! has_exe "${JAVA_HOME:-}/bin/javac"; then
-  for c in /usr/lib/jvm/java-27-openjdk /usr/lib/jvm/java-21-openjdk /usr/lib/jvm/java-17-openjdk \
-           /usr/lib/jvm/default /usr/lib/jvm/default-java; do
+  for c in /usr/lib/jvm/java-27-openjdk /usr/lib/jvm/java-21-openjdk /usr/lib/jvm/java-17-openjdk /usr/lib/jvm/default; do
     has_exe "$c/bin/javac" && { JAVA_HOME="$c"; break; }
   done
 fi
-[ -n "${JAVA_HOME:-}" ] && has_exe "$JAVA_HOME/bin/javac" \
-  || Die 'JAVA_HOME 未配置或无效 —— Arch: sudo pacman -S jdk-openjdk(27)'
+[ -n "${JAVA_HOME:-}" ] && has_exe "$JAVA_HOME/bin/javac" || Die 'JAVA_HOME 未配置或无效 —— 需 JDK 27'
 
-# ANDROID_HOME: 环境变量优先, 否则探测 ~/.devtool/Android/Sdk(2026-10-02 迁移后位置)与常见路径
 if [ -z "${ANDROID_HOME:-}" ] || ! has_exe "${ANDROID_HOME:-}/platform-tools/adb"; then
-  for c in "$HOME/.devtool/Android/Sdk" "$HOME/Android/Sdk" "$HOME/Android/sdk" /opt/android-sdk; do
+  for c in "$HOME/Android/sdk" "$HOME/Android/Sdk" "$HOME/.devtool/Android/Sdk" /opt/android-sdk /usr/local/lib/android/sdk; do
     has_exe "$c/platform-tools/adb" && { ANDROID_HOME="$c"; break; }
   done
 fi
-[ -n "${ANDROID_HOME:-}" ] && has_exe "$ANDROID_HOME/platform-tools/adb" \
-  || Die 'ANDROID_HOME 未配置或无效 —— 需含 platform-tools/adb'
+[ -n "${ANDROID_HOME:-}" ] && has_exe "$ANDROID_HOME/platform-tools/adb" || Die 'ANDROID_HOME 未配置或无效'
 
-# 让 gradle/node 子进程继承正确环境
 export JAVA_HOME ANDROID_HOME
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 Ok "JDK  : $("$JAVA_HOME/bin/javac" -version 2>&1)"
 Ok "SDK  : $ANDROID_HOME"
-Info "Gradle 缓存: ${GRADLE_USER_HOME:-(默认位置 $HOME/.gradle)}"
 
 # ---------- 1. www 资源 ----------
 if [ "$SKIP_WEB" = 0 ]; then
-  Step '1/7 准备 www 资源(与 CI 的 Setup www dir 一致)'
+  Step '1/7 准备 www 资源'
   rm -rf www
   mkdir -p www/qimen_app/css www/qimen_app/js
   cat > www/index.html << 'HTMLEOF'
@@ -101,7 +86,7 @@ HTMLEOF
   cp qimen_app/css/yinpan_app.min.css www/qimen_app/css/yinpan_app.css
   cp qimen_app/js/qimen_bundle.min.js www/qimen_app/js/
   cp qimen_app/js/gong_detail_data.js www/qimen_app/js/
-  cp qimen_app/yinpan.html            www/qimen_app/
+  cp qimen_app/yinpan.html www/qimen_app/
   Ok "www 资源就绪: $(find www -type f | wc -l) 个文件"
 else
   Step '1/7 跳过 www 资源准备(--skip-web)'
@@ -118,303 +103,248 @@ else
   Ok 'android/ 已存在, 跳过创建'
 fi
 
-# ---------- 3. cap sync ----------
-# ⚠️ 必须从项目根执行: 在 android/ 子目录跑会报 "platform has not been added",
-#    且 gradle 全 up-to-date 假成功; 漏跑会导致 APK 内嵌旧资源。
-Step '3/7 同步 web 资源到工程'
-npx cap sync 2>&1 | tail -4 | while IFS= read -r l; do Info "$l"; done
+# ---------- 3. cap sync(必须从项目根跑) ----------
+Step '3/7 同步 web 资源到工程(cap sync)'
+npx cap sync 2>&1 | tail -4 | while IFS= read -r l; do Info "$l"; done || Die 'npx cap sync 失败'
+[ -f android/app/build.gradle ] || Die 'cap sync 异常, 找不到 app/build.gradle'
 Ok 'cap sync 完成'
 
-# ---------- 4. 网络补丁(幂等) ----------
-Step '4/7 网络补丁(国内必需)'
-# 4a) Gradle 发行版: 官方 services.gradle.org 在国内会失败(重定向后连接被拒),
-#     且 wrapper 默认 networkTimeout=10000 对拉取 ~200MB 太短。
+# ---------- 4. 版本与镜像配置 ----------
+Step '4/7 Gradle / 镜像 / local.properties'
 wrapper='android/gradle/wrapper/gradle-wrapper.properties'
-if [ -f "$wrapper" ]; then
-  # 从 URL 里解析版本与发行类型, 两处共用同一份捕获组:
-  # ⚠️ `\2` 必须对应第 2 个括号组。早期版本把第一组写成 `[0-9.]+`(无括号)却引用 `\2`,
-  #    sed 会报 "invalid reference \2 on 's' command's RHS" 并**静默产出空串**,
-  #    结果是去下载 gradle-8.11.1-.zip 报 FileNotFoundException。
-  zipname=$(grep -oE 'gradle-[0-9.]+-(all|bin)\.zip' "$wrapper" | head -1)
-  ver=$(printf '%s' "$zipname" | sed -E 's/^gradle-([0-9.]+)-(all|bin)\.zip$/\1/')
-  kind=$(printf '%s' "$zipname" | sed -E 's/^gradle-([0-9.]+)-(all|bin)\.zip$/\2/')
-  [ -n "$ver" ] || ver='9.8.0'
-  [ -n "$kind" ] || kind='all'
-  mirror="distributionUrl=https\\://mirrors.cloud.tencent.com/gradle/gradle-$ver-$kind.zip"
-  if grep -q '^distributionUrl=' "$wrapper"; then
-    # ⚠️ 必须用 ^distributionUrl= 锚定行首 —— 否则会连 validateDistributionUrl=true 一起改坏
-    sed -i "s|^distributionUrl=.*|$mirror|" "$wrapper"
-    if grep -q '^networkTimeout=' "$wrapper"; then
-      sed -i 's|^networkTimeout=.*|networkTimeout=120000|' "$wrapper"
-    else
-      printf 'networkTimeout=120000\n' >> "$wrapper"
-    fi
-    Ok "Gradle 镜像 → 腾讯云 (gradle-$ver-$kind.zip), 超时 120s"
-  else
-    Bad 'gradle-wrapper.properties 里没有 distributionUrl'
-  fi
+if [ "$CI_MODE" = 0 ]; then
+  gradle_url="https\\://mirrors.cloud.tencent.com/gradle/gradle-${GRADLE_VERSION}-all.zip"
 else
-  Bad '找不到 gradle-wrapper.properties'
+  gradle_url="https\\://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-all.zip"
+fi
+if [ -f "$wrapper" ]; then
+  sed -i -E "s|^distributionUrl=.*|distributionUrl=${gradle_url}|" "$wrapper"
+  grep -q '^networkTimeout=' "$wrapper" && sed -i 's|^networkTimeout=.*|networkTimeout=120000|' "$wrapper" || echo 'networkTimeout=120000' >> "$wrapper"
+  grep -q "gradle-${GRADLE_VERSION}-all.zip" "$wrapper" || Die 'gradle wrapper distributionUrl 回读校验失败'
+  Ok "Gradle wrapper → ${GRADLE_VERSION} (镜像/源已核验)"
+else
+  Die '找不到 gradle-wrapper.properties'
 fi
 
-# 4b) Maven 依赖: google()/mavenCentral() 直连较慢, 阿里云镜像快两个数量级
-bg='android/build.gradle'
-if [ -f "$bg" ]; then
+if [ "$CI_MODE" = 0 ]; then
+  bg='android/build.gradle'
   if ! grep -q 'maven\.aliyun\.com' "$bg"; then
-    sed -i \
-      -e "s|google()|maven { url 'https://maven.aliyun.com/repository/google' }\n        google()|" \
-      -e "s|mavenCentral()|maven { url 'https://maven.aliyun.com/repository/public' }\n        mavenCentral()|" \
-      "$bg"
-    Ok 'Maven 镜像 → 阿里云(google / public)'
-  else
-    Ok 'Maven 镜像已配置'
+    sed -i -e "s|google()|maven { url 'https://maven.aliyun.com/repository/google' }\n        google()|" \
+           -e "s|mavenCentral()|maven { url 'https://maven.aliyun.com/repository/public' }\n        mavenCentral()|" "$bg"
   fi
+  Ok 'Maven 镜像 → 阿里云(本地加速)'
 fi
+printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
+Ok 'local.properties 已写入'
 
-# 4c) SDK 路径
-# ⚠️ local.properties 是 **Java Properties** 格式, 反斜杠是转义符: 写成 D:\app\dev\... 会被
-# 解析成 D:appdev...(反斜杠被吞), Gradle 随即报
-# "Could not determine the dependencies of task ':app:compileDebugJavaWithJavac'
-#  > java.io.IOException: 文件名、目录名或卷标语法不正确"。
-# 统一写成正斜杠(Java/AGP 完全接受), Linux 的 /home/... 不受影响(2026-10-04 Windows 修复)。
-printf 'sdk.dir=%s\n' "$(printf '%s' "$ANDROID_HOME" | tr '\\' '/')" > android/local.properties
-Ok 'local.properties 已写入 sdk.dir'
+# ---------- 5. SDK / AGP / R8 / 补丁(Cap 9 适配, 通用正则 + 回读断言) ----------
+Step "5/7 CI 对齐补丁(Gradle ${GRADLE_VERSION} / AGP ${AGP_VERSION} / minSdk ${MIN_SDK} / targetSdk ${TARGET_SDK})"
+vg='android/variables.gradle'
+[ -f "$vg" ] || Die '找不到 variables.gradle'
+sed -i -E \
+  -e "s|minSdkVersion[[:space:]]*=[[:space:]]*[0-9]+|minSdkVersion = ${MIN_SDK}|" \
+  -e "s|targetSdkVersion[[:space:]]*=[[:space:]]*[0-9]+|targetSdkVersion = ${TARGET_SDK}|" \
+  -e "s|compileSdkVersion[[:space:]]*=[[:space:]]*[0-9]+|compileSdkVersion = ${COMPILE_SDK}|" "$vg"
+grep -q "minSdkVersion = ${MIN_SDK}" "$vg" && grep -q "targetSdkVersion = ${TARGET_SDK}" "$vg" && grep -q "compileSdkVersion = ${COMPILE_SDK}" "$vg" \
+  || Die 'variables.gradle 版本回读校验失败'
+Ok "variables.gradle → minSdk ${MIN_SDK} / compileSdk ${COMPILE_SDK} / targetSdk ${TARGET_SDK} (AndroidX 沿用 Cap 9 适配版)"
 
-# ---------- 5. CI 对齐补丁 ----------
-# 复现 release.yml 里 android job 的全部定制; android/ 是生成目录, 每次重建后都要重打。
-Step '5/7 CI 对齐补丁(复现 release.yml 的 android job)'
-resDir='android/app/src/main/res'
+bg='android/build.gradle'
+[ -f "$bg" ] || Die '找不到顶层 android/build.gradle'
+sed -E -i "s|classpath 'com.android.tools.build:gradle:[^']+'|classpath 'com.android.tools.build:gradle:${AGP_VERSION}'|" "$bg"
+sed -i 's|delete rootProject.buildDir|delete rootProject.layout.buildDirectory|' "$bg"
+grep -q "gradle:${AGP_VERSION}" "$bg" && grep -q 'layout.buildDirectory' "$bg" || Die 'AGP / buildDir 补丁回读校验失败'
+Ok "AGP → ${AGP_VERSION}, layout.buildDirectory 已适配 Gradle 9"
+
 appGradle='android/app/build.gradle'
+resDir='android/app/src/main/res'
 manifest='android/app/src/main/AndroidManifest.xml'
 
-# 5a) SDK 版本: minSdk 31、targetSdk 37(2026-09-28 全面升级)
-#     (原 targetSdk 压 34 是规避 Android 15 edge-to-edge; 现已授权升最新,
-#      edge-to-edge 行为交由 Cap 8 模板与主题适配, 装机后须实测状态栏)
-vg='android/variables.gradle'
-if [ -f "$vg" ]; then
-  sed -i -E \
-    -e 's/minSdkVersion[[:space:]]*=[[:space:]]*[0-9]+/minSdkVersion = 31/' \
-    -e 's/targetSdkVersion[[:space:]]*=[[:space:]]*[0-9]+/targetSdkVersion = 37/' \
-    -e 's/compileSdkVersion[[:space:]]*=[[:space:]]*[0-9]+/compileSdkVersion = 37/' \
-    "$vg"
-  Ok 'variables.gradle → minSdk 31 / targetSdk 37 / compileSdk 37'
-else
-  Bad '找不到 variables.gradle'
-fi
-
-# 5a+) AGP 9.4.1 + Gradle 9.8.0(2026-09-28 全面升级, 与 CI android job 同步;
-#      模板默认 AGP 8.13 不支持 Gradle 9.8 的服务 API, 必须同步提)
-bg='android/build.gradle'
-wp='android/gradle/wrapper/gradle-wrapper.properties'
-[ -f "$bg" ] && sed -E -i 's|gradle:[0-9.]+|gradle:9.4.1|' "$bg"
-[ -f "$bg" ] && sed -i 's|delete rootProject.buildDir|delete rootProject.layout.buildDirectory|' "$bg"
-[ -f "$wp" ] && sed -E -i 's|gradle-[0-9.]+-all\.zip|gradle-9.8.0-all.zip|' "$wp"
-Ok 'AGP 9.4.1 / Gradle 9.8.0 / JDK: ${JAVA_HOME##*/}'
-
-# 5b/5c) 状态栏: targetSdk 37(Android 15+)强制 edge-to-edge, 主题里的
-#       statusBarColor/windowLightStatusBar 等一律被忽略 —— 旧注入段已删除,
-#       适配全部移入 MainActivity 代码(insets padding + 图标明暗, 见 5a+ 前的
-#       MainActivity 重写)。此处仅清掉历史注入残留(如有)
-styles="$resDir/values/styles.xml"
-if [ -f "$styles" ] && grep -q 'statusBarColor' "$styles"; then
-  sed -i '/statusBarColor\|windowLightStatusBar\|windowTranslucentStatus\|windowDrawsSystemBarBackgrounds/d' "$styles"
-  Ok 'values/styles.xml → 已清理旧状态栏注入(edge-to-edge 由代码适配)'
-else
-  Ok 'values/styles.xml 无需清理'
-fi
-rm -rf "$resDir/values-night"
-
-
-# 5d) R8 混淆 + 资源压缩
 if [ -f "$appGradle" ]; then
-  sed -i -E 's/minifyEnabled[[:space:]]+false/minifyEnabled true/' "$appGradle"
-  grep -q 'shrinkResources' "$appGradle" || \
-    sed -i 's|\(minifyEnabled true\)|\1\n            shrinkResources true|' "$appGradle"
-  sed -i 's/proguard-android\.txt/proguard-android-optimize.txt/' "$appGradle"
-  Ok 'app/build.gradle → R8 + shrinkResources + optimize 规则'
+  sed -i -E 's,minifyEnabled[[:space:]]+(false|true),minifyEnabled true,' "$appGradle"
+  grep -q 'shrinkResources' "$appGradle" || sed -i '/minifyEnabled true/a\            shrinkResources true' "$appGradle"
+  sed -i 's|proguard-android\.txt|proguard-android-optimize.txt|g' "$appGradle"
+  grep -q 'minifyEnabled true' "$appGradle" && grep -q 'shrinkResources true' "$appGradle" || Die 'R8 配置回读失败'
+  Ok 'app/build.gradle → R8 + shrinkResources + optimize'
 fi
 
-# 5e) ProGuard: 保留 Capacitor / JS 桥接方法 / 自定义插件
-# ⚠️ 守卫必须查**本补丁特有的**特征: Capacitor 模板**自带** `-keep class com.getcapacitor.**`,
-#    用它作判据恒为真 → 整段永不执行, NativeSharePlugin 的 keep 规则从未写入。后果: R8 裁掉
-#    反射加载的插件, Android 导出(ACTION_SEND 分享)静默失效 —— 正是 release 包最难发现的回归。
-#    改为三条规则**各自**检测(2026-10-04 修; 此前 AGENTS 把它列为"四项配套缺一不可"之一却一直没落地)。
 pg='android/app/proguard-rules.pro'
 if [ -f "$pg" ]; then
-  grep -q 'com\.getcapacitor' "$pg" || \
-    printf '%s\n' '-keep class com.getcapacitor.** { *; }' >> "$pg"
-  grep -q 'NativeSharePlugin' "$pg" || \
-    printf '%s\n' '-keep class com.qimen.yinpan.NativeSharePlugin { *; }' >> "$pg"
-  grep -q 'JavascriptInterface' "$pg" || \
-    printf '%s\n' '-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }' >> "$pg"
-  Ok 'proguard-rules.pro → 保留 Capacitor / NativeSharePlugin / JavascriptInterface'
+  grep -q 'com\.getcapacitor' "$pg" || printf '%s\n' '-keep class com.getcapacitor.** { *; }' >> "$pg"
+  grep -q 'NativeSharePlugin' "$pg" || printf '%s\n' '-keep class com.qimen.yinpan.NativeSharePlugin { *; }' >> "$pg"
+  grep -q 'JavascriptInterface' "$pg" || printf '%s\n' '-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }' >> "$pg"
+  Ok 'proguard-rules.pro → 三条 keep 规则齐备'
 fi
 
-# 5f) 清单: 硬件加速 + 移除 SMS 相关权限(WebView 依赖可能注入)
 if [ -f "$manifest" ]; then
-  grep -q 'hardwareAccelerated' "$manifest" || \
-    sed -i 's|<application|<application android:hardwareAccelerated="true"|' "$manifest"
-  # FileProvider: NativeShare 分享文件需 content:// URI
-  manifest='android/app/src/main/AndroidManifest.xml'
-  if [ -f "$manifest" ] && ! grep -q 'fileprovider' "$manifest"; then
-    sed -i 's|</application>|  <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/></provider>\n    </application>|' "$manifest"
-    mkdir -p android/app/src/main/res/xml
-    printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<paths>' '    <cache-path name="share" path="share/" />' '</paths>' > android/app/src/main/res/xml/file_paths.xml
-    Ok 'Manifest -> FileProvider + res/xml/file_paths.xml'
-  else
-    Ok 'FileProvider 已配置'
-    # ⚠️ manifest 里有 fileprovider ≠ file_paths.xml 内容正确: 模板态是 external-path(my_images)
-    #    + cache-path(my_cache_images, path=".") —— 授权面覆盖整个 cacheDir, 而 CI 口径只授权
-    #    cacheDir/share(NativeShare 的落盘目录)。原守卫只看 manifest, 部分应用状态下永不纠正,
-    #    故单独校验 file_paths.xml 内容(2026-10-04 修)。
-    fp='android/app/src/main/res/xml/file_paths.xml'
-    if [ -f "$fp" ] && ! grep -q 'path="share/"' "$fp"; then
-      printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<paths>' '    <cache-path name="share" path="share/" />' '</paths>' > "$fp"
-      Ok 'file_paths.xml → 收紧为仅授权 cacheDir/share(与 CI 一致)'
-    fi
-  fi
-  grep -q 'xmlns:tools' "$manifest" || \
-    sed -i 's|<manifest |<manifest xmlns:tools="http://schemas.android.com/tools" |' "$manifest"
+  grep -q 'hardwareAccelerated' "$manifest" || sed -i 's|<application|<application android:hardwareAccelerated="true"|' "$manifest"
+  grep -q 'xmlns:tools' "$manifest" || sed -i 's|<manifest |<manifest xmlns:tools="http://schemas.android.com/tools" |' "$manifest"
   if ! grep -q 'permission\.SMS' "$manifest"; then
     sed -i 's|<application|    <uses-permission android:name="android.permission.SMS" tools:node="remove" />\n    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />\n    <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />\n    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />\n    <uses-permission android:name="android.permission.BROADCAST_SMS" tools:node="remove" />\n<application|' "$manifest"
   fi
-  Ok 'AndroidManifest → 硬件加速 + 移除 SMS 权限'
-fi
-
-# 5g) 图标: 用 taiji.svg 生成 5 档 PNG, 并删掉会盖住它的自适应图标定义。
-#     CI 用 ImageMagick 的 convert; 本脚本优先用 scripts/make_launcher_icons.py
-#     (svglib + Pillow), 复现同样的"#f5f5f5 底 + 等比缩放 + 居中 + extent"效果。
-if [ -f taiji.svg ] && [ -f scripts/make_launcher_icons.py ] && [ -n "$PY" ]; then
-  "$PY" scripts/make_launcher_icons.py taiji.svg "$resDir" 2>&1 | tail -1 | while IFS= read -r l; do Info "$l"; done
-  rm -f "$resDir"/mipmap-anydpi-v26/*.xml 2>/dev/null
-  for d in "$resDir"/drawable*; do
-    [ -d "$d" ] && rm -f "$d"/ic_launcher*.xml 2>/dev/null
-  done
-  Ok '图标 → taiji.svg 生成的 5 档 PNG(自适应图标定义已清理)'
-else
-  Info '跳过图标生成(缺 taiji.svg / 生成脚本 / python)'
-fi
-
-# 5h) 固定 WebView 字体缩放
-#     Capacitor 7 生成的 MainActivity 是**空类**(只有 extends BridgeActivity, 没有 onCreate),
-#     不能"替换 super.onCreate 后插一行" —— 直接整体重写这个生成文件。
-#     盘面按设计尺寸精确排布, 继承系统 font_scale(实测 1.25 倍)会把信息表从 ~216px 撑到
-#     270px, 吃掉三分之一屏; Capacitor 没有对应配置项, 只能改 Java。
-#     注意: Java 源码里**只用英文注释** —— javac 默认按平台编码读源文件,
-#     中文注释可能乱码甚至吃掉整行代码(踩过); 详细说明留在本脚本里。
-mainAct='android/app/src/main/java/com/qimen/yinpan/MainActivity.java'
-if [ -f "$mainAct" ]; then
-  nsp='android/app/src/main/java/com/qimen/yinpan/NativeSharePlugin.java'
-  if [ ! -f "$nsp" ] || ! grep -q 'registerPlugin(NativeSharePlugin' "$mainAct"; then
-    # 用 printf 逐行写入而非 here-doc 嵌入: 与 ps1 版一样刻意避免"注释吃掉代码行"
-    printf '%s\n' \
-      'package com.qimen.yinpan;' \
-      '' \
-      'import android.content.res.Configuration;' \
-      'import android.graphics.Color;' \
-      'import android.os.Bundle;' \
-      'import android.view.View;' \
-      'import androidx.core.graphics.Insets;' \
-      'import androidx.core.view.ViewCompat;
-          import androidx.core.view.WindowCompat;' \
-      'import androidx.core.view.WindowInsetsCompat;' \
-      'import androidx.core.view.WindowInsetsControllerCompat;' \
-      'import com.getcapacitor.BridgeActivity;' \
-      '' \
-      'public class MainActivity extends BridgeActivity {' \
-      '    @Override' \
-      '    public void onCreate(Bundle savedInstanceState) {' \
-      '        // registerPlugin 必须在 super.onCreate 之前(Bridge 在 super 内 create, 之后再加无效)' \
-      '        registerPlugin(NativeSharePlugin.class);' \
-      '        super.onCreate(savedInstanceState);' \
-      '        // Pin WebView text zoom to 100%: 布局按像素调校, 不随系统字体缩放' \
-      '        getBridge().getWebView().getSettings().setTextZoom(100);' \
-      '' \
-      '        // Edge-to-edge 适配(targetSdk 37 / Android 15+ 强制):' \
-      '        // 内容默认延伸到系统栏后面 —— 用 insets 把系统栏高度作为 padding' \
-      '        // 还给根布局: 背景延伸(观感统一), 内容不被状态栏/手势条遮挡。' \
-      '        // 替代已失效的主题项(statusBarColor/windowLightStatusBar 被忽略)。' \
-      '        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);' \
-      '        getWindow().setStatusBarColor(Color.TRANSPARENT);' \
-      '        getWindow().setNavigationBarColor(Color.TRANSPARENT);' \
-      '        View root = findViewById(android.R.id.content);' \
-      '        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {' \
-      '            Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars());' \
-      '            v.setPadding(sys.left, sys.top, sys.right, sys.bottom);' \
-      '            return WindowInsetsCompat.CONSUMED;' \
-      '        });' \
-      '        applySystemBarAppearance();' \
-      '    }' \
-      '' \
-      '    // 状态栏/导航栏图标明暗跟随系统昼夜模式(浅色 UI 用深色图标)' \
-      '    private void applySystemBarAppearance() {' \
-      '        View root = findViewById(android.R.id.content);' \
-      '        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), root);' \
-      '        boolean lightUi = (getResources().getConfiguration().uiMode' \
-      '                & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES;' \
-      '        c.setAppearanceLightStatusBars(lightUi);' \
-      '        c.setAppearanceLightNavigationBars(lightUi);' \
-      '    }' \
-      '}' > "$mainAct"
-
-  # NativeSharePlugin: 原生分享桥(2026-09-29, 替代 WebView 里静默失效的 navigator.share
-  # 与已移除的 Capacitor Share 插件) —— 写缓存 + FileProvider + ACTION_SEND 系统面板
-  printf '%s\n' \
-      'package com.qimen.yinpan;' \
-      '' \
-      'import android.content.Intent;' \
-      'import android.net.Uri;' \
-      'import androidx.core.content.FileProvider;' \
-      'import com.getcapacitor.Plugin;' \
-      'import com.getcapacitor.PluginCall;' \
-      'import com.getcapacitor.PluginMethod;' \
-      'import com.getcapacitor.JSObject;' \
-      'import com.getcapacitor.annotation.CapacitorPlugin;' \
-      'import java.io.File;' \
-      'import java.io.FileOutputStream;' \
-      'import java.nio.charset.StandardCharsets;' \
-      '' \
-      '@CapacitorPlugin(name = "NativeShare")' \
-      'public class NativeSharePlugin extends Plugin {' \
-      '    @PluginMethod' \
-      '    public void shareFile(PluginCall call) {' \
-      '        String data = call.getString("data", "");' \
-      '        String name = call.getString("name", "qimen_backup.json");' \
-      '        try {' \
-      '            File dir = new File(getContext().getCacheDir(), "share");' \
-      '            if (!dir.exists()) dir.mkdirs();' \
-      '            File f = new File(dir, name);' \
-      '            try (FileOutputStream fos = new FileOutputStream(f)) {' \
-      '                fos.write(data.getBytes(StandardCharsets.UTF_8));' \
-      '            }' \
-      '            Uri uri = FileProvider.getUriForFile(getContext(),' \
-      '                    getContext().getPackageName() + ".fileprovider", f);' \
-      '            Intent i = new Intent(Intent.ACTION_SEND);' \
-      '            i.setType("application/json");' \
-      '            i.putExtra(Intent.EXTRA_STREAM, uri);' \
-      '            i.putExtra(Intent.EXTRA_TITLE, "奇门排盘备份");' \
-      '            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);' \
-      '            getContext().startActivity(Intent.createChooser(i, "保存排盘数据"));' \
-      '            JSObject ret = new JSObject(); ret.put("ok", true);' \
-      '            call.resolve(ret);' \
-      '        } catch (Exception e) {' \
-      '            call.reject("share failed: " + e.getMessage(), e);' \
-      '        }' \
-      '    }' \
-      '}' > "$nsp"
-  grep -q 'ACTION_SEND' "$nsp" && Ok 'NativeSharePlugin.java -> ACTION_SEND + FileProvider' || Bad 'NativeSharePlugin 写入失败'
-    # 回读校验: 上一版"以为写了其实没写", 再上一版写进去却被注释吃掉
-    if grep -q 'registerPlugin(NativeSharePlugin' "$mainAct" && grep -q 'ACTION_SEND' "$nsp"; then
-      Ok 'MainActivity.java -> 字体缩放固定 + edge-to-edge insets 适配'
-    else
-      Info 'MainActivity.java 写入校验失败(字体缩放仍跟随系统)'
-    fi
-  else
-    Ok 'MainActivity + NativeSharePlugin 均已是最新'
+  if ! grep -q 'fileprovider' "$manifest"; then
+    sed -i 's|</application>|  <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/></provider>\n    </application>|' "$manifest"
   fi
-else
-  Info '未找到 MainActivity.java(跳过字体缩放补丁)'
+  mkdir -p "$resDir/xml"
+  printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<paths>' '    <cache-path name="share" path="share/" />' '</paths>' > "$resDir/xml/file_paths.xml"
+  grep -q 'fileprovider' "$manifest" && grep -q 'path="share/"' "$resDir/xml/file_paths.xml" || Die 'Manifest / FileProvider 回读失败'
+  Ok 'Manifest → 硬件加速 + 移除 SMS + FileProvider(仅 cacheDir/share)'
 fi
+
+# 图标: 先清掉模板自带的默认机器人 PNG(防止残留旧文件被误判为已生成!),
+# 再按优先级用 convert(CI 口径) / rsvg-convert+PIL / Python svglib 生成, 最后回读校验尺寸与文件存在。
+if [ -f taiji.svg ]; then
+  rm -f "$resDir"/mipmap-*/ic_launcher.png "$resDir"/mipmap-*/ic_launcher_round.png 2>/dev/null
+  rm -f "$resDir"/mipmap-anydpi-v26/*.xml "$resDir"/drawable*/ic_launcher*.xml 2>/dev/null
+  gen_ok=0
+  if command -v convert >/dev/null 2>&1; then
+    for spec in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+      dn="${spec%%:*}"; sz="${spec##*:}"
+      convert -background '#f5f5f5' -density 300 taiji.svg -resize "${sz}x${sz}" -gravity center -extent "${sz}x${sz}" "$resDir/mipmap-$dn/ic_launcher.png" || Die "convert 生成 $dn 图标失败"
+      cp "$resDir/mipmap-$dn/ic_launcher.png" "$resDir/mipmap-$dn/ic_launcher_round.png"
+    done
+    gen_ok=1
+  elif command -v rsvg-convert >/dev/null 2>&1 && [ -n "$PY" ]; then
+    "$PY" - "$resDir" <<'ICON_PYEOF'
+import os, subprocess, sys
+from PIL import Image
+res_dir = sys.argv[1]
+base_tmp = os.path.join(res_dir, '_icon_rsvg_tmp.png')
+subprocess.run(['rsvg-convert', '-w', '1024', '-h', '1024', '-b', '#f5f5f5', 'taiji.svg', '-o', base_tmp], check=True)
+base = Image.open(base_tmp).convert('RGBA')
+for name, px in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+    im = base.copy(); im.thumbnail((px, px), Image.LANCZOS)
+    canvas = Image.new('RGBA', (px, px), (0xF5,0xF5,0xF5,255))
+    canvas.paste(im, ((px-im.width)//2, (px-im.height)//2), im)
+    d = os.path.join(res_dir, 'mipmap-' + name)
+    os.makedirs(d, exist_ok=True)
+    canvas.save(os.path.join(d, 'ic_launcher.png'))
+    canvas.save(os.path.join(d, 'ic_launcher_round.png'))
+os.remove(base_tmp)
+print('rsvg-convert + PIL 生成 5 档太极图标完成')
+ICON_PYEOF
+    gen_ok=1
+  elif [ -n "$PY" ] && [ -f scripts/make_launcher_icons.py ]; then
+    "$PY" scripts/make_launcher_icons.py taiji.svg "$resDir" || Die 'Python 图标生成脚本失败'
+    gen_ok=1
+  fi
+  [ "$gen_ok" = 1 ] || Die '未找到可用的图标生成工具(convert / rsvg-convert / python svglib)'
+  [ -n "$PY" ] || Die '需要 python 校验图标'
+  "$PY" - "$resDir" <<'VERIFY_ICON_PY'
+import os, sys
+from PIL import Image
+res_dir = sys.argv[1]
+for name, px in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+    for fn in ('ic_launcher.png', 'ic_launcher_round.png'):
+        p = os.path.join(res_dir, 'mipmap-' + name, fn)
+        assert os.path.isfile(p) and os.path.getsize(p) > 0, f'缺图标 {p}'
+        assert Image.open(p).size == (px, px), f'{p} 尺寸错误'
+print('5 档 10 个图标 PNG 尺寸与存在性全部回读校验通过')
+VERIFY_ICON_PY
+  Ok '图标 → taiji.svg 5 档太极 PNG 已覆盖生成并回读尺寸核验'
+fi
+
+Step '5.5/7 写入 MainActivity 与 NativeSharePlugin'
+mainAct='android/app/src/main/java/com/qimen/yinpan/MainActivity.java'
+nsp='android/app/src/main/java/com/qimen/yinpan/NativeSharePlugin.java'
+mkdir -p "$(dirname "$mainAct")"
+cat > "$mainAct" << 'MAEOF'
+package com.qimen.yinpan;
+
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.View;
+import androidx.activity.EdgeToEdge;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.core.view.WindowCompat;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        // registerPlugin 必须在 super.onCreate 之前(Bridge 在 super 内创建)
+        registerPlugin(NativeSharePlugin.class);
+        super.onCreate(savedInstanceState);
+        // 固定 WebView 字体缩放为 100%
+        getBridge().getWebView().getSettings().setTextZoom(100);
+
+        // Capacitor 9 模板默认 edge-to-edge
+        EdgeToEdge.enable(this);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        View root = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(sys.left, sys.top, sys.right, sys.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        applySystemBarAppearance();
+    }
+
+    private void applySystemBarAppearance() {
+        View root = findViewById(android.R.id.content);
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), root);
+        boolean lightUi = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES;
+        c.setAppearanceLightStatusBars(lightUi);
+        c.setAppearanceLightNavigationBars(lightUi);
+    }
+}
+MAEOF
+
+cat > "$nsp" << 'NSPEOF'
+package com.qimen.yinpan;
+
+import android.content.Intent;
+import android.net.Uri;
+import androidx.core.content.FileProvider;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+
+@CapacitorPlugin(name = "NativeShare")
+public class NativeSharePlugin extends Plugin {
+    @PluginMethod
+    public void shareFile(PluginCall call) {
+        String data = call.getString("data", "");
+        String name = call.getString("name", "qimen_backup.json");
+        try {
+            File dir = new File(getContext().getCacheDir(), "share");
+            if (!dir.exists()) dir.mkdirs();
+            File f = new File(dir, name);
+            try (FileOutputStream fos = new FileOutputStream(f)) {
+                fos.write(data.getBytes(StandardCharsets.UTF_8));
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(),
+                    getContext().getPackageName() + ".fileprovider", f);
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("application/json");
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.putExtra(Intent.EXTRA_TITLE, "保存排盘数据");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getContext().startActivity(Intent.createChooser(i, "保存排盘数据"));
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("share failed: " + e.getMessage(), e);
+        }
+    }
+}
+NSPEOF
+
+grep -q 'registerPlugin(NativeSharePlugin.class)' "$mainAct" && grep -q 'import com.getcapacitor.PluginMethod;' "$nsp" \
+  && grep -q 'ACTION_SEND' "$nsp" || Die 'MainActivity / NativeSharePlugin 写入回读校验失败'
+Ok 'MainActivity(Cap9 edge-to-edge + setTextZoom100) + NativeSharePlugin(Cap9 PluginMethod) 写入并核验通过'
 
 # ---------- 6. 版本号与签名 ----------
 Step '6/7 版本号与签名配置'
@@ -424,49 +354,39 @@ else
   pkgVer="$(grep -m1 '"version"' package.json | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
 fi
 IFS='.' read -r vMaj vMin vPat <<< "$pkgVer"
-# versionName 用完整三段(2026-09-28 用户要求: 安装时显示 1.4.5 而非截断的 "1.4"); CI 已同步改口
 verCode=$(( vMaj * 10000 + vMin * 100 + vPat ))
-if [ -f "$appGradle" ]; then
-  sed -i -E \
-    -e "s/versionCode [0-9]+/versionCode $verCode/" \
-    -e "s/versionName \"[^\"]*\"/versionName \"$pkgVer\"/" \
-    "$appGradle"
-  Ok "版本号 → $pkgVer / $verCode"
+sed -i -E \
+  -e "s|versionCode [0-9]+|versionCode $verCode|" \
+  -e "s|versionName \"[^\"]*\"|versionName \"$pkgVer\"|" "$appGradle"
+grep -q "versionName \"$pkgVer\"" "$appGradle" || Die 'versionName 回读校验失败'
+Ok "版本号 → $pkgVer / $verCode"
+
+if [ ! -f "android/qimen-release.keystore" ] && [ -f qimen-release.keystore ]; then
+  cp qimen-release.keystore android/qimen-release.keystore
+  chmod 600 android/qimen-release.keystore
+  Ok 'keystore: 仓库根 → android/'
 fi
 
-# 签名材料优先放仓库根, 因为 android/ 是生成目录 —— cap add android 会把它整个重建。
-# 脚本会自动把根目录的材料搬进工程, 所以"删掉 android/ 重新构建"不会丢签名能力。
-keystore='android/qimen-release.keystore'
-if [ ! -f "$keystore" ] && [ -f qimen-release.keystore ]; then
-  cp qimen-release.keystore "$keystore"
-  Ok 'keystore: 仓库根 → android/(工程重建后自动搬入)'
-fi
-hasKey=0; [ -f "$keystore" ] && hasKey=1
 gp='android/gradle.properties'
-hasPwd=0
-[ -f "$gp" ] && grep -q 'QIMEN_STORE_PASSWORD' "$gp" && hasPwd=1
-if [ "$hasPwd" = 0 ] && [ -f qimen-signing.properties ]; then
-  if grep -q 'QIMEN_STORE_PASSWORD' qimen-signing.properties; then
-    { echo; cat qimen-signing.properties; } >> "$gp"
-    hasPwd=1
-    Ok '口令: qimen-signing.properties → android/gradle.properties'
-  fi
+if [ -n "${QIMEN_STORE_PASSWORD:-}" ] && ! grep -q '^QIMEN_STORE_PASSWORD=' "$gp" 2>/dev/null; then
+  {
+    printf 'QIMEN_STORE_PASSWORD=%s\n' "$QIMEN_STORE_PASSWORD"
+    printf 'QIMEN_KEY_PASSWORD=%s\n' "${QIMEN_KEY_PASSWORD:-$QIMEN_STORE_PASSWORD}"
+  } >> "$gp"
+  chmod 600 "$gp"
+  Ok '口令已从环境变量写入 android/gradle.properties'
 fi
-Info "keystore: $([ "$hasKey" = 1 ] && echo "$keystore" || echo '不存在')   口令配置: $([ "$hasPwd" = 1 ] && echo '有' || echo '无')"
+[ -f "$gp" ] || touch "$gp"
+if ! grep -q 'QIMEN_STORE_PASSWORD' "$gp" && [ -f qimen-signing.properties ] && grep -q 'QIMEN_STORE_PASSWORD' qimen-signing.properties; then
+  { echo; cat qimen-signing.properties; } >> "$gp"
+fi
+
+hasKey=0; [ -f "android/qimen-release.keystore" ] && hasKey=1
+hasPwd=0; grep -q '^QIMEN_STORE_PASSWORD=' "$gp" && hasPwd=1
+Info "keystore: $([ "$hasKey" = 1 ] && echo 存在 || echo 无)   口令配置: $([ "$hasPwd" = 1 ] && echo 有 || echo 无)"
 
 if [ "$RELEASE" = 1 ]; then
-  if [ "$hasKey" = 0 ] || [ "$hasPwd" = 0 ]; then
-    Bad 'release 构建需要签名密钥, 当前缺失:'
-    [ "$hasKey" = 0 ] && Bad "  · $keystore"
-    [ "$hasPwd" = 0 ] && Bad '  · android/gradle.properties 里的 QIMEN_STORE_PASSWORD / QIMEN_KEY_PASSWORD'
-    Warn '   两者都不入库, 需从原开发机拷入。'
-    Warn '   若改用新生成的密钥, 签名会变 —— 老用户必须先卸载再安装。'
-    Warn '   只想验证编译请去掉 --release(出 debug 包)。'
-    exit 1
-  fi
-  # 注意: Gradle 的 rootProject 是 android/(settings.gradle 所在), 而本项目把密钥放在
-  # android/qimen-release.keystore —— 所以是 file('qimen-release.keystore')。
-  # CI 用的是仓库根的那份, 故其配置写作 file('../qimen-release.keystore'), 两者别混。
+  [ "$hasKey" = 1 ] && [ "$hasPwd" = 1 ] || Die 'release 构建缺 keystore 或口令(QIMEN_STORE_PASSWORD / QIMEN_KEY_PASSWORD)'
   if ! grep -q 'signingConfigs' "$appGradle"; then
     cat >> "$appGradle" << 'GRADLEEOF'
 
@@ -497,36 +417,17 @@ task='assembleDebug'; [ "$RELEASE" = 1 ] && task='assembleRelease'
 Step "7/7 编译 ($task)"
 [ -f android/gradlew ] && chmod +x android/gradlew
 start=$(date +%s)
-( cd android && ./gradlew "$task" --no-daemon 2>&1 | tail -12 | while IFS= read -r l; do Info "$l"; done )
-code=${PIPESTATUS[0]}
-mins=$(( ($(date +%s) - start) / 60 ))
+( cd android && ./gradlew "$task" --no-daemon ) > /tmp/qimen-gradle-last.log 2>&1 || { tail -35 /tmp/qimen-gradle-last.log; Die "gradle 编译失败(完整日志 /tmp/qimen-gradle-last.log)"; }
+tail -8 /tmp/qimen-gradle-last.log
 
-Step '结果'
-[ "$code" -ne 0 ] && Die "gradle 退出码 $code, 耗时 $(( ($(date +%s) - start) / 60 )) 分钟"
 kind=debug; [ "$RELEASE" = 1 ] && kind=release
 apk="android/app/build/outputs/apk/$kind/app-$kind.apk"
-if [ -f "$apk" ]; then
-  size=$(du -h "$apk" | cut -f1)
-  Ok "产物: $ROOT/$apk  ($size, 耗时 ${mins} 分钟)"
-  echo
-  echo "   安装到已连接的设备: ${C_WHITE}"
-  echo "     $ANDROID_HOME/platform-tools/adb install -r \"$ROOT/$apk\"${C_RST}"
-else
-  Die "未找到产物 $apk"
-fi
+[ -f "$apk" ] || Die "未找到产物 $apk"
+Ok "产物: $ROOT/$apk ($(du -h "$apk" | cut -f1), 耗时 $(( ($(date +%s) - start) / 60 )) 分钟)"
 
-# ---------- 8. 推送到内网 web 服务器 ----------
-# 构建完顺手同步到 nginx, 手机上直接开 http://192.168.1.3/qimen_app/yinpan.html 验证,
-# 比每次装 APK 快得多。推送失败只提示, 不影响 APK 产物。
-if [ "$NO_DEPLOY" = 0 ]; then
-  Step '推送网页版到内网服务器'
+if [ "$NO_DEPLOY" = 0 ] && [ "$CI_MODE" = 0 ]; then
+  Step '推送网页版到内网服务器(可 --no-deploy 跳过)'
   if [ -f scripts/deploy-web.py ] && [ -n "$PY" ]; then
-    if "$PY" scripts/deploy-web.py; then
-      Ok '网页版已同步到 192.168.1.3'
-    else
-      Info '推送未成功(不影响 APK); 可稍后单独执行 npm run deploy:web'
-    fi
-  else
-    Info '跳过推送(缺 scripts/deploy-web.py 或 python)'
+    "$PY" scripts/deploy-web.py || Warn '内网推送未成功(不影响 APK)'
   fi
 fi

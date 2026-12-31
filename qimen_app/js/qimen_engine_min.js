@@ -1,3 +1,6 @@
+// [已迁移说明] 本文件已不再参与前端 bundle 打包(见 scripts/bundle.mjs)。
+// 时/刻纯数据引擎已迁移至 ESM: ./core/qimen-engine.js；山向纯函数引擎已迁移至 ESM: ./core/shanxiang-engine.js。
+// 本旧文件仅暂留供 yinpanqimen-qt 的 tools/gen_rule_oracle.cjs(vm 沙箱按文件名读取)复现 v1.5.1 历史基线, 待 ESM 对拍器就绪后删除。
 // 奇门遁甲排盘引擎  作者: 地天泰  微信/手机: 18626256203
 // 项目地址: https://github.com/wrz1911/daojiayinpan
 // 开源依赖: tyme4ts (MIT) https://github.com/6tail/tyme4ts
@@ -217,13 +220,12 @@ function qimenChart(opts) {
     if (MU_G[dg1] === g) dm = true;
     if (dg2 && MU_G[dg2] === g) dm = true;
     const mn = menM[g] || '';
-    let mp_ = false;
-    if (mn && MEN_PO[mn] && MEN_PO[mn].includes(g)) mp_ = true;
+    const isMenPo = !!(mn && MEN_PO[mn] && MEN_PO[mn].includes(g));
     pals[g] = {
       shen: shenM[g] || '', tian: tianM[g] || '', di: di[g] || '',
       xing: xingM[g] || '', men: menM[g] || '', anGan: agM[g] || '',
       kong: g === ZHI2G[xk1] || g === ZHI2G[xk2], ma: g === maG,
-      tx, tm, dx, dm, mp: mp_
+      tx, tm, dx, dm, isMenPo: isMenPo
     };
   }
 
@@ -300,7 +302,7 @@ function buildGrid(d) {
   function ms(g) {
     if (!d.pals[g]) return '';
     const m_ = d.pals[g].men || '';
-    return d.pals[g].mp ? `<i><FONT color=#FF0000>${m_}</FONT></i>` : m_;
+    return d.pals[g].isMenPo ? `<i><FONT color=#FF0000>${m_}</FONT></i>` : m_;
   }
   function cell(g, cls) {
     if (!d.pals[g]) return '<td>&nbsp;</td>';

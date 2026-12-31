@@ -7,12 +7,12 @@ module.exports = [
   {
     files: ['qimen_app/js/*.js'],
     languageOptions: {
-      ecmaVersion: 2020,
-      sourceType: 'script',
+      ecmaVersion: 'latest',
+      sourceType: 'module',
       globals: {
         ...globals.browser,
         // 项目跨文件全局(各 IIFE 挂到 window 的导出, 下游文件直接引用)
-        // 注: QM 不在全局表——chuanren/yinpan_app 各自显式 var QM=window.QM||{} 挂接
+        // 注: QM 不在全局表——各 ESM 模块一律显式 import { QM } from core/constants.js
         XING: 'readonly',
         MEN: 'readonly',
         SHEN: 'readonly',
@@ -42,6 +42,44 @@ module.exports = [
       // 未使用变量仅警告(历史代码较多, 逐步清理)
       'no-unused-vars': 'warn',
       // 基础防御
+      'no-extra-semi': 'error',
+      'no-dupe-keys': 'error',
+      'no-unreachable': 'error'
+    }
+  },
+  {
+    // 领域纯计算层 core/: 禁止读取任何项目自定义 window 全局(不注入 QM/XING 等全局表), 靠 no-undef 强制显式 import
+    files: ['qimen_app/js/core/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: {
+        ...globals.es2026,
+      }
+    },
+    rules: {
+      'no-undef': 'error',
+      'no-redeclare': 'error',
+      'no-unused-vars': 'warn',
+      'no-extra-semi': 'error',
+      'no-dupe-keys': 'error',
+      'no-unreachable': 'error'
+    }
+  },
+  {
+    // UI 模块层 ui/: 允许 document 等浏览器 DOM API, 但不注入 QM 等项目自定义全局, 强制显式 import 或参数注入
+    files: ['qimen_app/js/ui/*.js', 'qimen_app/js/ui/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: {
+        ...globals.browser,
+      }
+    },
+    rules: {
+      'no-undef': 'error',
+      'no-redeclare': 'error',
+      'no-unused-vars': 'warn',
       'no-extra-semi': 'error',
       'no-dupe-keys': 'error',
       'no-unreachable': 'error'

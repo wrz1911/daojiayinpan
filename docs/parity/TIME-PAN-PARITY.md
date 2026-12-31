@@ -2,6 +2,7 @@
 
 > 日期：2026-10-28 · 脚本：`scripts/parity/run-all.js`
 > 口径：本项目有的排盘项全部对拍；第三方没有输出/本项目没有的项忽略
+> 说明：本报告是 **2026-10-28 的小矩阵抽样对拍**（时/刻各 104 用例、山向 24 用例、穿壬 8 用例、命理 6 用例），与 README 引用的早期专项大矩阵（数千万项）统计范围不同——当时的大矩阵不含本报告新增的「建除十二神」字段，故两份数字不矛盾。
 
 ## 1. 总览
 
@@ -27,17 +28,19 @@
 ```
 
 归因：**起建基准不同**
-- 本项目：按**月建**（月支，2026-10-19 为戌）起建 → 戌位为「建」
+- 本项目（代码实测为准）：按**时支**（刻家按刻支，`qimen_chuanren.js:116` `shiZ` 起建）排十二建除，外圈各宫按**该位天盘支**查对应建除（`qimen_chuanren.js:459`），与 C++ `QIMEN-MANUAL.md` 2.13.2 一致。〔勘误 2026-12-31：旧文误写为「月建（月支）起建」，系当日 20:00 时支戌与月支戌恰好同字所致混淆；位5建/位11破/位1成正对应时支戌起建后外圈天盘支分别为戌/辰/午〕
 - 第三方：按**月将**（辰）所在位起建 → 辰位为「建」
 
-传统六壬建除十二神以「月建起建」为准（正月建寅），本项目与通行的月建法一致；第三方用月将起建属其实现选择。此项需术数裁定，暂记为「已知差异」，不算回归。
+本项目代码与 C++ 手册均采用穿壬「时支（刻支）起建、外圈按天盘支查建除」口径；第三方按「月将（辰）所在位起建」属另一实现选择。因此这 96 项是**已确认的口径差异（已知差异）**，不是本项目的回归缺陷，也不为追求表面一致率去改动本项目正确口径。
+
+> ⚠️ **脚本现状提醒**：当前 `scripts/parity/run-all.js` 仍把「建除」纳入逐项比对，所以直接跑脚本时穿壬一栏仍固定显示 96 项差异、总览为 99.3%——这是上述已知口径差异所致，看报告解读时请按本节口径理解。
 
 ## 3. 各盘型要点
 
 ### 时盘 / 刻盘
 - 第三方前端只排盘面，定局/四柱/旬首/马星来自服务端，故以「本项目输入注入第三方 `paipan()`」比盘面。
 - **刻盘必须用刻柱**（第三方刻盘排布用刻柱替换 `hCyl`），本项目刻柱在 `sizhu.minute`；最初用时柱注入导致 3307 项不一致，修正后归零。
-- 定局链路由 第三方 CLI（-t 2 阴盘模式） 独立验证（104 点 98.5% 一致，差异为夜子时/中宫表示/马星基准）。
+- 定局链路另由第三方 CLI（`-t 2` 阴盘模式）独立验证过（104 点 98.5% 一致，差异为夜子时/中宫表示/马星基准）。⚠️ 该项由 `node scripts/parity/run-parity.js` 单独执行，**不包含在 `run-all.js` 主流程内**。
 
 ### 山向
 - 唯一**端到端**对拍：第三方 `shanxiangpaipan(year, du)` 自己算局数/值符/值使，双方互不注入。
@@ -53,25 +56,50 @@
 - 四柱：第三方由服务端页面渲染，前端无输出 → 无基准，不比。
 - 大运/流年：第三方依赖服务端 `yunStartYear/yunNo`，前端只渲染 → 无基准。
 
-## 4. 复现
+## 4. 复现（按脚本分别设置所需环境变量）
+
+第三方实现路径一律由环境变量提供（源码不硬编码任何来源）。**不同脚本需要的变量不同，不必全部设置**：
+
+### 4.1 `run-all.js`（时/刻/山向/穿壬/命理抽样比对，心盘跳过）
+
+只需 5 个第三方 JS 路径变量（**不需要** `QIMEN_THIRD_CLI_BIN`）：
 
 ```bash
-# 第三方实现路径一律由环境变量提供（源码不硬编码任何来源）
-export QIMEN_THIRD_YINPAN_JS=/path/to/third-party/yinpan.js       # 时盘/刻盘
-export QIMEN_THIRD_SHANXIANG_JS=/path/to/third-party/shanxiang.js # 山向
-export QIMEN_THIRD_LIUREN_JS=/path/to/third-party/sixren.js           # 六壬
-export QIMEN_THIRD_CHUANREN_JS=/path/to/third-party/chuanren.js   # 穿壬
-export QIMEN_THIRD_MINGLI_JS=/path/to/third-party/mingli.js       # 命理
-export QIMEN_THIRD_CLI_BIN=/path/to/third-party/bin               # 定局 CLI
+export QIMEN_THIRD_YINPAN_JS=/path/to/third-party/yinpan.js           # 时盘/刻盘 JS
+export QIMEN_THIRD_SHANXIANG_JS=/path/to/third-party/shanxiang.js     # 山向 JS
+export QIMEN_THIRD_LIUREN_JS=/path/to/third-party/liuren.js           # 六壬 JS
+export QIMEN_THIRD_CHUANREN_JS=/path/to/third-party/chuanren.js       # 穿壬 JS
+export QIMEN_THIRD_MINGLI_JS=/path/to/third-party/mingli.js           # 命理 JS
 
-node scripts/parity/run-all.js              # 五个盘型全量
-node scripts/parity/run-all.js --verbose    # 打印全部差异
-node scripts/parity/run-all.js --json       # 机器可读
-node scripts/parity/run-parity.js           # 仅时盘 + 第三方定局参照
+node scripts/parity/run-all.js              # 打印汇总（非 --verbose 时每个用例最多列 4 条差异）
+node scripts/parity/run-all.js --verbose    # 每个用例最多列 99 条差异
+node scripts/parity/run-all.js --json       # 输出完整机器可读 JSON
 ```
 
-## 5. 下一步
+### 4.2 `run-parity.js`（仅时盘前端比对 + 第三方定局 CLI 独立参照）
 
-- [ ] 穿壬建除：按术数口径确认「月建 vs 月将」后对齐，预计穿壬升至 100%
-- [ ] 山向扩到 24 山 × 360 度全量
-- [ ] 刻盘扩到每刻 15 分钟交界
+只需 2 个变量；**只测时盘（panType=1），不含刻盘**：
+
+```bash
+export QIMEN_THIRD_YINPAN_JS=/path/to/third-party/yinpan.js   # 第三方时盘 JS
+# ⚠️ 必须是「可执行文件的完整路径」（带执行权限），不是目录！
+# 脚本内部用 execFileSync 直接执行它并传 -t 2 -d <date> -j --no-color，在临时工作目录生成 .json 读取
+export QIMEN_THIRD_CLI_BIN=/path/to/third-party/third-cli-bin
+
+node scripts/parity/run-parity.js                # 默认跑内置完整用例列表
+node scripts/parity/run-parity.js --cases=20     # 只跑前 20 个用例（--cases=N）
+node scripts/parity/run-parity.js --verbose      # 打印每项差异明细
+node scripts/parity/run-parity.js --json         # 输出完整机器可读 JSON
+```
+
+### 4.3 ⚠️ 退出码与「一致率」判读陷阱（容易误判为全过）
+
+- **退出码**：`run-all.js` 与 `run-parity.js` 在**正常跑完时无论有多少项不一致，退出码都是 0**！在 `&&` 链或 CI 里用退出码判断通过会漏报。需要自动判定时请加 `--json` 解析 `bad` / `diffs[].items` 长度。只有 `test-changsheng.js` 会在发现差异时返回退出码 1。
+- **一致率分母**：`run-all.js` 汇总行只统计**成功跑出结果的用例字段数**。若某个用例抛异常（例如某个第三方 JS 路径写错、参照脚本加载失败），它只在下方打印一行 `⚠️ {...} ours: ... / third: ...`，**不会计入汇总的不一致数**——极端情况下会显示「100% 一致」但下面全是 `⚠️` 错误！
+  - 判读时务必检查输出里有没有 `⚠️` 行，或用 `--json` 检查数组元素上的 `error` 字段是否非空。
+
+## 5. 后续可选项（非缺陷待修）
+
+- **穿壬建除差异处理结论**：本项目按时支（刻支）起建、外圈按天盘支查建除（与 C++ 手册一致），**不改本项目算法去对齐第三方的月将起建口径**（上文「月建」表述已于 2026-12-31 勘误）。若后续希望汇总行的「一致率」直接反映排除已知口径差异后的通过率，需改 `run-all.js` 把建除字段从常规比对中拆出单列统计（当前未改脚本，仍混算显示 96 项差异）。
+- [ ] 山向矩阵扩展：在现有 24 用例抽样基础上扩到 **360° 逐度覆盖与更宽年份范围**（注：24 山合计即为 360°，原「24 山 × 360 度」表述属概念重复）。
+- [ ] 刻盘矩阵扩展：补充每刻 **15 分钟交界的刻柱切换边界点**用例。

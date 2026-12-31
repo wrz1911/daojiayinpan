@@ -7,7 +7,7 @@
 时盘、刻盘、心盘、山向、穿壬、命理——六种盘型各臻其用；<br>
 桌面、手机、网页——三个平台共用同一份排盘内核。
 
-![version](https://img.shields.io/badge/version-1.4.3-0dc2b3?style=flat-square)
+![version](https://img.shields.io/badge/version-1.5.1-0dc2b3?style=flat-square)
 ![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 ![platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows%20%7C%20Android%20%7C%20Web-lightgrey?style=flat-square)
 ![calendar](https://img.shields.io/badge/%E5%8E%86%E6%B3%95-tyme4ts-orange?style=flat-square)
@@ -61,7 +61,7 @@
 
 排盘工具，算错一字，误人一时。所以本项目把「对拍」当作第一等大事——
 
-- **五千万项对拍，零不一致。** 排盘算法与两个独立的第三方实现逐项比对：时盘/刻盘 171 万项、山向 5054 万项（200 年 × 360 度 × 13 副盘，无一采样缺口）、穿壬 1.7 万项，含局数、值符、值使、马星、空亡与八宫的天地星门神暗干全部字段。对拍还揪出并修复了马星索引、月将取法、伏吟暗干等多处真 bug。
+- **五千万项对拍，零不一致。** 排盘算法与两个独立的第三方实现逐项比对：时盘/刻盘 171 万项、山向 5054 万项（200 年 × 360 度 × 13 副盘，无一采样缺口）、穿壬 1.7 万项，含局数、值符、值使、马星、空亡与八宫的天地星门神暗干字段。对拍还揪出并修复了马星索引、月将取法、伏吟暗干等多处真 bug。
 - **纯原生，轻若鸿毛。** 无框架、无虚拟 DOM、无运行时依赖——纯 HTML + JS，esbuild 压缩后桌面安装包仅 2.5 MB。
 - **历法有据。** 农历、节气、干支由开源历法库 [tyme4ts](https://github.com/6tail/tyme4ts) 计算，覆盖年份宽、边界处理稳。
 
@@ -86,7 +86,7 @@
 | Linux | `.deb` / `.rpm` / `.AppImage` |
 | macOS | `.dmg` |
 | Windows | `.exe` |
-| Android | `.apk` |
+| Android | `.apk`（需 Android 14 及以上） |
 
 > **Windows 用户**：exe 未签名，首次运行遇 SmartScreen 提示，点「更多信息」→「仍要运行」即可。
 >
@@ -99,18 +99,22 @@
 
 ---
 
-## 自行构建
+## 本地开发与发版
+
+Linux 桌面安装包（deb / rpm / AppImage）统一由 GitHub Actions CI 构建（本地不打包）。推送 `v*` tag 后会自动构建全平台安装包并发布到 [Releases](https://github.com/wrz1911/daojiayinpan/releases/latest) 与网页版。Android APK 也可在本地用 `npm run build:android` 打包（`-- --release` 打正式签名包需 keystore 与签名口令）。
+
+本地开发只需 Node.js（无需安装 Rust 系统库、JDK、Android SDK 或打包工具）：
 
 ```bash
-npm install --legacy-peer-deps   # 安装依赖
-npm run build:bundle             # 仅前端
-npm run build:linux              # 桌面 deb / rpm
-npm run build:appimage           # AppImage
-npm run build:android            # Android APK
-npm run setup                    # 构建环境体检
+npm install --legacy-peer-deps --allow-remote=all   # 安装前端依赖
+npm run build:bundle                                # 重建前端 bundle（入库产物，改 JS/CSS 后必跑）
 ```
 
-推送 tag 后 GitHub Actions 自动构建全平台安装包并发布 Release 与网页版。
+改完 JS/CSS 执行 `npm run build:bundle` 后，用浏览器直接打开（或本地静态服务托管）`qimen_app/yinpan.html` 刷新即可验证；提交前建议再跑 `npx eslint qimen_app/js/*.js` 与 `node scripts/snapshot.js`。
+
+> 维护者快捷命令说明：
+> - `npm run dev` 是监听源码自动重建并**尝试推送到作者私有内网服务器（192.168.1.3）**的工作流；不在该内网时每次保存都会连接失败告警，本地预览不必用它。
+> - `npm run release -- X.Y.Z` 会同步版本号并**推送 `main` 与 tag 到 origin**，需要仓库推送权限，仅用于正式发版。在 fork 仓库触发 CI 出 Android release 包时，需先在 fork 仓库自行配置 `KEYSTORE_BASE64` 与 `KEYSTORE_PASSWORD` Secrets，否则签名步骤会失败。
 
 ---
 

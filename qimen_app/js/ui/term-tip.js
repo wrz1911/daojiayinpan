@@ -1,20 +1,27 @@
-/* 点击释义弹窗 —— 点击盘面里的神煞/十神等名词，弹出对应解释
- *
- * 设计:
- *   · 与心盘编辑器同一套 overlay 交互(点击背景/Esc/关闭按钮 三种关闭方式)
- *   · 解释数据来自 window.QM.SHENSHA_TIPS / SHISHEN_TIPS(见 qimen_shensha_tips.js)
- *   · 调用方式: 渲染时给名词加 onclick="showTermTip('神煞','天乙贵人')"
- *     第一个参数是类别(用于取不同数据表与标题)，第二个是名词
- *   · 数据缺失时给出明确提示，不静默失败(便于发现漏写的条目)
+/**
+ * 术语/十神/神煞释义弹窗与词条生成 —— UI 层 ESM 模块(第二阶段, 2026-12-31)
+ * 由 qimen_click_tips.js 迁移(原文件已删除); 释义数据直接 import 自 ./tips-shensha.js 与 ./tips-terms.js。
+ * - termSpan 生成带 data-term-cat/data-term-name 的可点击词条 HTML(纯字符串, 不含内联事件);
+ * - 点击弹窗由 install() 在 document 捕获阶段统一事件委托触发, 支持点背景 / Esc / 关闭按钮三种关闭;
+ * - 数据表通过 getTable(tableName) 注入(默认实例读取 core/constants.js 的 QM 上的 * _TIPS 表)。
  */
-(function () {
-  'use strict';
+import { SHENSHA_TIPS } from './tips-shensha.js';
+import { SHISHEN_TIPS, ZHANGSHENG_TIPS, NAYIN_TIPS } from './tips-terms.js';
+
+const TIP_TABLES = { SHENSHA_TIPS, SHISHEN_TIPS, ZHANGSHENG_TIPS, NAYIN_TIPS };
+
+/**
+ * 创建释义组件实例
+ * @param {{ getTable: (tableName: string) => object|null }} deps
+ */
+export function createTermTips(deps) {
+  const { getTable } = deps;
 
   const CATS = {
-    '神煞': { table: 'SHENSHA_TIPS', title: '神煞', showJX: true, file: 'qimen_shensha_tips.js' },
-    '十神': { table: 'SHISHEN_TIPS', title: '十神', showJX: false, file: 'qimen_term_tips.js' },
-    '长生': { table: 'ZHANGSHENG_TIPS', title: '十二长生', showJX: false, file: 'qimen_term_tips.js' },
-    '纳音': { table: 'NAYIN_TIPS', title: '纳音', showJX: false, file: 'qimen_term_tips.js' }
+    '神煞': { table: 'SHENSHA_TIPS', title: '神煞', showJX: true, file: 'ui/tips-shensha.js' },
+    '十神': { table: 'SHISHEN_TIPS', title: '十神', showJX: false, file: 'ui/tips-terms.js' },
+    '长生': { table: 'ZHANGSHENG_TIPS', title: '十二长生', showJX: false, file: 'ui/tips-terms.js' },
+    '纳音': { table: 'NAYIN_TIPS', title: '纳音', showJX: false, file: 'ui/tips-terms.js' }
   };
 
   function esc(s) {
@@ -23,27 +30,17 @@
     });
   }
 
-  function overlay() {
-    let ov = document.getElementById('termTipOverlay');
-    if (ov) return ov;
-    ov = document.createElement('div');
-    ov.id = 'termTipOverlay';
-    ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.45);' +
-      'z-index:1000;display:none;align-items:center;justify-content:center';
-    ov.addEventListener('click', function (e) {
-      if (e.target === ov) ov.style.display = 'none';
-    });
-    document.body.appendChild(ov);
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && ov.style.display === 'flex') ov.style.display = 'none';
-    });
-    return ov;
-  }
 
   const JX_STYLE = {
     '吉': 'background:var(--wx-mu,#3a7);color:#fff',
     '凶': 'background:var(--wx-huo,#c33);color:#fff',
     '中': 'background:var(--c-text-3,#888);color:#fff'
+  };
+
+  const JX_COLOR = {
+    '吉': 'var(--sha-ji,#2e7d32)',
+    '凶': 'var(--sha-xiong,#c62828)',
+    '中': 'var(--sha-ping,#7a7a7a)'
   };
 
   /* 盘面显示用的是项目惯用的简称（国印/文昌/红艳/童子），
@@ -63,10 +60,28 @@
     return (m && m[name]) ? m[name] : name;
   }
 
-  /* 主入口: showTermTip('神煞', '天乙贵人') */
-  window.showTermTip = function (cat, name) {
+
+  function overlay() {
+    let ov = document.getElementById('termTipOverlay');
+    if (ov) return ov;
+    ov = document.createElement('div');
+    ov.id = 'termTipOverlay';
+    ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.45);' +
+      'z-index:1000;display:none;align-items:center;justify-content:center';
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov) ov.style.display = 'none';
+    });
+    document.body.appendChild(ov);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && ov.style.display === 'flex') ov.style.display = 'none';
+    });
+    return ov;
+  }
+
+
+  function showTermTip(cat, name) {
     let cfg = CATS[cat] || CATS['神煞'];
-    let table = (window.QM && window.QM[cfg.table]) || null;
+    const table = getTable(cfg.table) || null;
     let key = resolveName(cat, name);
     let item = table ? table[key] : null;
     let ov = overlay();
@@ -109,24 +124,12 @@
     ov.innerHTML = h;
     ov.style.display = 'flex';
     let btn = document.getElementById('termTipClose');
-    if (btn) btn.onclick = function () { ov.style.display = 'none'; };
-  };
+    if (btn) btn.addEventListener('click', function () { ov.style.display = 'none'; });
+  }
 
-  /* 盘面上神煞名词的吉凶着色 —— 与释义表里的 jx 严格一致，
-     用的是一套独立的"语义色"变量(不是五行色, 免得绿=木/红=火与吉凶混淆)。 */
-  const JX_COLOR = {
-    '吉': 'var(--sha-ji,#2e7d32)',
-    '凶': 'var(--sha-xiong,#c62828)',
-    '中': 'var(--sha-ping,#7a7a7a)'
-  };
-
-  /* 给盘面里的名词生成可点击 span（渲染侧统一走这里，保证样式一致）
-     name  = 释义表的键（可能是全名，如"正官"）
-     label = 盘面上显示的文字（可省；省略则同 name）。
-     十神这类"表里键为全名、盘面显示简称"的，靠 label 保住原有显示。 */
-  window.termSpan = function (cat, name, colorStyle, label) {
+  function termSpan(cat, name, colorStyle, label) {
     let cfg = CATS[cat] || CATS['神煞'];
-    let table = (window.QM && window.QM[cfg.table]) || null;
+    const table = getTable(cfg.table) || null;
     let item = table ? table[resolveName(cat, name)] : null;
     let st = 'cursor:pointer;';
     let attr = '';
@@ -139,20 +142,32 @@
     if (colorStyle) st += colorStyle;
     return '<span class="term-tap" style="' + st + '" data-term-cat="' + esc(cat) + '" data-term-name="' +
       esc(name) + '"' + attr + '>' + esc(label || name) + '</span>';
-  };
+  }
 
-  /* 事件委托：任何带 data-term-name 的元素被点击都会弹释义
-     （用委托而非内联 onclick，避免名词里出现引号时破坏 HTML） */
-  document.addEventListener('click', function (e) {
-    let el = e.target;
-    while (el && el !== document.body) {
-      if (el.getAttribute && el.getAttribute('data-term-name')) {
-        window.showTermTip(el.getAttribute('data-term-cat') || '神煞',
-                           el.getAttribute('data-term-name'));
-        e.stopPropagation();
-        return;
+  let _installed = false;
+  function install() {
+    if (_installed) return;
+    _installed = true;
+    // 捕获阶段统一委托(拦截冒泡防止触发底层宫格短按/长按)
+    document.addEventListener('click', function (e) {
+      let el = e.target;
+      while (el && el !== document.body) {
+        if (el.getAttribute && el.getAttribute('data-term-name')) {
+          showTermTip(el.getAttribute('data-term-cat') || '神煞', el.getAttribute('data-term-name'));
+          e.stopPropagation();
+          return;
+        }
+        el = el.parentNode;
       }
-      el = el.parentNode;
-    }
-  }, true);
-})();
+    }, true);
+  }
+
+  return { termSpan, showTermTip, install };
+}
+
+// 默认共享实例: 释义表在运行时由 qimen_shensha_tips.js / qimen_term_tips.js 挂到 QM 上(getTable 调用时惰性读取)
+const _defaultTips = createTermTips({ getTable: (name) => TIP_TABLES[name] || null });
+
+export function termSpan(cat, name, colorStyle, label) { return _defaultTips.termSpan(cat, name, colorStyle, label); }
+export function showTermTip(cat, name) { return _defaultTips.showTermTip(cat, name); }
+export function initTermTips() { _defaultTips.install(); }

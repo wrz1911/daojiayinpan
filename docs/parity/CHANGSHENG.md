@@ -1,7 +1,7 @@
 # 十二长生（长生状态）功能测试
 
 > 日期：2026-10-28 · 脚本：`scripts/parity/test-changsheng.js`
-> 基准：第三方 `第三方排盘脚本` 的 `state()` 表与输出
+> 基准：第三方排盘脚本中的 `state()` 表与输出
 
 ## 1. 测试方法
 
@@ -15,11 +15,12 @@
 - 简称：`临 = 临官`、`沐 = 沐浴`、`生 = 长生`、`旺 = 帝旺`、`冠 = 冠带`
 - 本项目按 `CS_IDX`（宫号→数组位）取值，第三方按宫号直接索引
 
-## 2. 发现的缺陷（已修复）
+## 2. 第一轮修复：表数据的 6 处语义错误（已修复）
 
-首次测试：表级 72 项中 **6 项真实错误**（归一化后仍不同），全部是**本项目错、第三方对**，逐项按十二长生规则验算确认：
+首次测试：表级 72 项中 **6 项真实错误**（归一化后仍不同），全部是**本项目错、第三方对**，逐项按十二长生规则验算确认。
+下表「修复后」列即为**当前源码最终采用的正确状态值**（经第 3 节文案格式对齐后保持不变）：
 
-| 干 | 宫（地支） | 修复前 | 修复后 | 验算依据 |
+| 干 | 宫（地支） | 修复前 | 修复后（现行值） | 验算依据 |
 |---|---|---|---|---|
 | 乙 | 6（戌亥） | 墓养 | **死墓** | 乙木死在亥、墓在戌 |
 | 丙 | 8（丑寅） | 长生 | **养生** | 丙火养在丑、长生在寅 |
@@ -34,16 +35,15 @@
 - `qimen_app/js/qimen_constants.js` 的 `C.CHANGSHENG`
 - `qimen_app/js/yinpan_app.js` 的 `CHANGSHENG`
 
-## 3. 修复后结果
+## 3. 第二轮修复：显示文案与第三方逐字对齐后的结果
 
 ```
 表级 72 项，逐字差异 0（不再需要归一化）
 盘级 128 项，差异 0
 ```
 
-第 2 轮的 6 处修复只对齐了语义；随后按要求**完全对标第三方**，把显示文字也逐字改为第三方写法
-（`养胎→胎养`、`临官→临`、`长生→生`、`帝旺→旺`、`沐浴→沐`、`冠沐→沐冠`、`衰旺→旺衰`、`墓死→死墓`）。
-现在两表 72 项**逐字相同**，比较层无需任何归一化。
+第 2 节的 6 处修复只保证术数语义正确；随后按要求**完全对标第三方**，对全表显示文字做了**字序与简称格式统一**（例如 `养胎→胎养`、`生养→养生`、`临官→临`、`长生→生`、`帝旺→旺`、`沐浴→沐`、`冠带→冠`、`沐冠`/`冠沐` 顺序统一为 `沐冠`、`旺衰`/`衰旺` 顺序统一为 `旺衰`、`死墓`/`墓死` 顺序统一为 `死墓` 等，非穷举清单）。
+调整后第 2 节表中的值（如丙/戊/庚宫 8 的 `养生`、乙宫 6 的 `死墓`、癸宫 8 的 `沐冠`）即为最终文本，两表 72 项**逐字相同**，比对脚本中比较层无需再做归一化。
 
 `甲` 行第三方没有（奇门盘面只用六仪三奇，甲不出现），保留原值作字典占位，不影响输出。
 
@@ -52,16 +52,13 @@
 ## 4. 复现
 
 ```bash
-# 第三方实现路径一律由环境变量提供（源码不硬编码任何来源）
-export QIMEN_THIRD_YINPAN_JS=/path/to/third-party/yinpan.js       # 时盘/刻盘
-export QIMEN_THIRD_SHANXIANG_JS=/path/to/third-party/shanxiang.js # 山向
-export QIMEN_THIRD_LIUREN_JS=/path/to/third-party/sixren.js           # 六壬
-export QIMEN_THIRD_CHUANREN_JS=/path/to/third-party/chuanren.js   # 穿壬
-export QIMEN_THIRD_MINGLI_JS=/path/to/third-party/mingli.js       # 命理
-export QIMEN_THIRD_CLI_BIN=/path/to/third-party/bin               # 定局 CLI
+# 本脚本只读取 QIMEN_THIRD_YINPAN_JS 一个变量（不需要山向/六壬/CLI 等其它环境变量）
+export QIMEN_THIRD_YINPAN_JS=/path/to/third-party/yinpan.js
 
 node scripts/parity/test-changsheng.js            # 表级 + 盘级
-node scripts/parity/test-changsheng.js --verbose  # 逐项输出
+node scripts/parity/test-changsheng.js --verbose  # 逐项输出（无差异的时间点也会打印 ✅）
 ```
+
+与 `run-all.js` / `run-parity.js` 不同，**本脚本有差异时退出码为 1，全部一致时为 0**，可直接用退出码判断回归是否通过（若第三方源码含 `甲` 行会打印 ⚠️ 提示，不计入失败）。
 
 改动 `qimen_constants.js` / `yinpan_app.js` 后必须 `npm run build:bundle` 重建入库产物。

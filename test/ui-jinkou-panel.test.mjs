@@ -1,0 +1,86 @@
+/**
+ * 金口诀面板事件委托与局部刷新集成测试(第 20 轮)
+ * 守护从主文件迁入 ui/jinkou-panel.js 的交互细节:
+ *  - 点外圈宫格只局部更新中宫与 #jkInfo, 不整盘重建(输入区节点引用不变)
+ *  - 报数输入只重绘 #jkAdvNum 内部并保留数值、自动恢复焦点到输入框
+ *  - radio/下拉 change 经 data-jk-set 委托触发重排
+ *  - 切往不支持金口诀的盘型时面板原地移除、开关态清零
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('金口诀面板: 点宫/报数局部刷新保持节点引用, radio 委托重排与切盘清理', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.scrollTo = () => {};
+  w.eval(bundle);
+
+  await sleep(160);
+  w.__debug.setPanType(1);
+  const set = (id, v) => { w.document.getElementById(id).value = String(v); };
+  set('selYear', 2026); set('selMonth', 5); set('selDay', 23); set('selHour', 15); set('selMin', 0);
+  w.__debug.doPan();
+  await sleep(100);
+
+  // 真实点击金口诀按钮打开
+  w.document.getElementById('btnJinKou').click();
+  await sleep(150);
+  const jkDiv = w.document.getElementById('jinkoujueDIV');
+  assert.ok(jkDiv && jkDiv.style.display === 'block');
+  assert.equal(w.document.getElementById('btnJinKou').classList.contains('on'), true);
+  assert.ok(!('buildDiBaShenMap' in w) && !('buildRenBaShenMap' in w), 'buildDi/RenBaShenMap 不再挂全局');
+
+  // 1. 点外圈宫格: 中宫和 #jkInfo 内容更新, 输入区 select 节点保持同一引用
+  const selBefore = w.document.getElementById('jkDifen');
+  const centerBefore = w.document.getElementById('jkCenter').innerHTML;
+  const targetCell = jkDiv.querySelector('[data-jk="9"]');
+  targetCell.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await sleep(30);
+  const selAfter = w.document.getElementById('jkDifen');
+  assert.equal(selBefore, selAfter, '点宫局部刷新未重建 #jkDifen 下拉节点');
+  assert.equal(selAfter.value, '9', '点击的地分已同步到下拉框');
+  assert.ok(jkDiv.querySelector('[data-jk="9"]').classList.contains('jk-sel'), '点击宫格加上 jk-sel 高亮类');
+  assert.equal(w.document.querySelectorAll('#jinkoujueDIV .jk-sel').length, 1, '仅一个宫格高亮');
+  assert.notEqual(w.document.getElementById('jkCenter').innerHTML, centerBefore, '中宫内容已随新地分更新');
+
+  // 2. 报数输入: 只更新 #jkAdvNum 内部, 输入框不丢
+  const cb = jkDiv.querySelector('input[type="checkbox"][data-jk-set]');
+  cb.checked = true;
+  cb.dispatchEvent(new w.Event('change', { bubbles: true }));
+  await sleep(40);
+  // 切报数模式会调 toggle(true) 重排面板, 重新取最新 #jkNumInp
+  const advBoxBefore = w.document.getElementById('jkAdvNum');
+  const numInp = w.document.getElementById('jkNumInp');
+  numInp.value = '15';
+  numInp.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await sleep(20);
+  const numInpAfter = w.document.getElementById('jkNumInp');
+  assert.equal(w.document.getElementById('jkAdvNum'), advBoxBefore, '输入报数只刷新 #jkAdvNum 内部而不动外层容器');
+  assert.equal(numInpAfter.value, '15', '重绘后输入框保留已输入报数 15');
+  assert.equal(w.document.activeElement, numInpAfter, '重绘后焦点已手动恢复到新输入框(原防失焦机制)');
+  assert.ok(w.document.getElementById('jkAdvNum').innerHTML.includes('人元法'), '报数 15 起出人元法结果');
+
+  // 3. 切到不支持金口诀的盘型(穿壬=5): 面板节点原地移除且不留 window._jkShow
+  w.__debug.setPanType(5);
+  assert.equal(w.document.getElementById('jinkoujueDIV'), null, '切穿壬盘后金口诀面板已原地移除');
+  w.__debug.setPanType(1);
+  w.__debug.doPan();
+  await sleep(60);
+  assert.equal(w.localStorage.getItem('qimen_errlog'), null, '全流程零内部错误日志');
+
+  w.close();
+});

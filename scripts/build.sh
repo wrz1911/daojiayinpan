@@ -1,28 +1,27 @@
 #!/bin/bash
-# 阴盘奇门遁甲 · 构建统一入口
+# 阴盘奇门遁甲 · 构建入口(Linux 桌面安装包走 CI, Android 支持本地打包)
 # ------------------------------------------------------------------
-# 把原先散着的 build-bundle / build-tauri / build-appimage 合并为一个入口,
-# 并转调 build-android.sh(Android 那套 9 项 CI 补丁逻辑独立成文件, 与桌面链路无关)。
+# 现行约定: **Linux 桌面安装包(deb / rpm / AppImage)本地不打包**, 统一由 GitHub Actions CI 构建;
+# **Android APK 本地允许打包**(`build:android`); `bundle`(前端压缩)本地可用(产物入库, CI 校验)。
+# 本地仅保留 `bundle`(前端 JS/CSS 压缩合并 —— 产物入库, CI lint 会 git diff --exit-code 校验)。
+# CI 环境(CI=true 或 GITHUB_ACTIONS 非空)内调用本脚本的打包子命令时照常放行
+# (例如 release.yml linux job 会调用 `bash scripts/build.sh appimage --patch-only`)。
 #
 # 用法:
-#   npm run build                 # 默认 = bundle + linux
-#   scripts/build.sh bundle       # 前端 bundle + CSS 压缩(esbuild)
-#   scripts/build.sh linux [目标]  # Tauri 桌面; 目标默认 "deb,rpm"
-#   scripts/build.sh appimage     # AppImage(含 WebKit 辅助进程路径补丁)
-#   scripts/build.sh appimage --patch-only   # 跳过 linuxdeploy, 只补丁+重打包(CI 用)
-#   scripts/build.sh windows      # Windows 桌面裸 exe(仅 Windows; 等价 CI 的 --no-bundle)
-#   scripts/build.sh android [参数]  # 转 build-android.sh(见 npm run build:android -- --help)
-#   scripts/build.sh all          # bundle + linux + android
-#
-# ⚠️ bundle / linux / all 构建完成后会**自动把网页版同步到内网 192.168.1.3**
-#    (见 scripts/deploy-web.py; 凭据取环境变量 QIMEN_WEB_PASS 或项目根 .qimen-web-pass)。
-#    加 --no-deploy 可跳过; 改代码后想在手机上立刻看效果, 用 npm run dev(watch 自动重建+同步)。
+#   npm run build                 # 本地: 提示走 CI, 不打包(零副作用); CI 中: bundle + linux
+#   scripts/build.sh bundle       # 前端 bundle + CSS 压缩(esbuild, 本地可用)
+#   scripts/build.sh linux [目标]  # 本地不打包; CI 中执行 Tauri 桌面 deb/rpm 打包
+#   scripts/build.sh appimage     # 本地不打包; CI 中执行 AppImage 打包
+#   scripts/build.sh appimage --patch-only   # CI 专用: WebKit 路径补丁 + 重打包
+#   scripts/build.sh windows      # 本地不打包; CI 中执行 Windows 裸 exe 构建
+#   scripts/build.sh android      # 转 build-android.sh, 本地可正常打 APK(支持 --release 等参数)
+#   scripts/build.sh all          # 同默认(无参)
 #
 # 产物:
-#   bundle   → qimen_app/js/qimen_bundle.min.js + qimen_app/css/yinpan_app.min.css
-#   linux    → src-tauri/target/release/bundle/{deb,rpm}/
-#   appimage → src-tauri/*.AppImage
-#   android  → android/app/build/outputs/apk/{debug,release}/app-*.apk
+#   bundle(本地可用) → qimen_app/js/qimen_bundle.min.js + qimen_app/css/yinpan_app.min.css
+#   安装包(仅 CI)    → GitHub Releases 与 https://wrz1911.github.io/daojiayinpan/
+# 本地如需把网页推到内网 nginx(可选, 需内网可达): 显式执行 npm run deploy:web
+# 或对 build.sh bundle 传 --deploy。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -41,6 +40,29 @@ Info() { echo "   ${C_GRAY}$*${C_RST}"; }
 Bad()  { echo "   ${C_RED}[失败] $*${C_RST}"; }
 Warn() { echo "   ${C_YELLOW}$*${C_RST}"; }
 Die()  { Bad "$*"; exit 1; }
+
+is_ci() { [ "${CI:-}" = "true" ] || [ -n "${GITHUB_ACTIONS:-}" ]; }
+
+# 本地安装包打包守卫: 非 CI 一律不执行安装包编译/打包/部署, 仅提示走 CI
+guard_local_package() {
+  local target="$1"
+  if is_ci; then return 0; fi
+  echo
+  echo "======================================================================"
+  echo " 本地不打包安装包: ${target}"
+  echo " 本项目的桌面安装包(exe / dmg / deb / rpm / AppImage)与 Android APK"
+  echo " 统一由 GitHub Actions CI 构建、签名并发布。"
+  echo " 本次未在本地执行任何安装包编译/打包, 未生成或修改打包产物。"
+  echo "----------------------------------------------------------------------"
+  echo " 触发 CI 打包的方式:"
+  echo "   1) 发新版(推荐): npm run release -- X.Y.Z   (同步版本号+打 tag+推送)"
+  echo "   2) 手动推送已提交的 tag: git tag vX.Y.Z && git push origin vX.Y.Z"
+  echo " 构建进度与产物: https://github.com/wrz1911/daojiayinpan/actions"
+  echo "               https://github.com/wrz1911/daojiayinpan/releases"
+  echo " 本地前端开发仍可用: npm install / npm run build:bundle / npm run dev"
+  echo "======================================================================"
+  exit 0
+}
 
 PY="$(command -v python3 || command -v python || true)"
 
@@ -72,8 +94,8 @@ prepare_web() {
   # 旧缓存不再命中 —— 长缓存与「部署即生效」得以兼得。
   # 只改 web/ 里的副本, 源文件保持干净。
   local ASSET_VER
-  ASSET_VER=$(sed -n "s/.*const APP_VERSION = '\([^']*\)'.*/\1/p" \
-    "$ROOT/qimen_app/js/yinpan_app.js" | head -1)
+  # 版本号单一权威来源取 package.json(与 release.sh / tauri.conf.json 同步, 不再依赖前端源码常量位置)
+  ASSET_VER=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -1)
   # 版本戳附加 git 短 hash: APP_VERSION 在两次发布之间不变, 若只用它做 ?v=,
   # 同一版本内的多次修复部署 URL 不变 → 浏览器 30 天缓存一直命中旧文件,
   # 表现为"修了但用户看不到修复"(2026-09-24 CSP 二次修复部署时踩到)。
@@ -97,7 +119,7 @@ prepare_web() {
       "$ROOT/web/qimen_app/js/qimen_bundle.min.js"
     Ok "版本戳: v$ASSET_VER"
   else
-    Warn "未能从 yinpan_app.js 提取 APP_VERSION, 跳过版本戳注入"
+    Warn "未能从 package.json 提取 version, 跳过版本戳注入"
   fi
 
   # 兼容入口页: 桌面端窗口已由 tauri.conf.json 的 windows[0].url 直达
@@ -110,67 +132,11 @@ HTMLEOF
 }
 
 # ============================ bundle ============================
-# 6 个自有 JS 合并压缩为单一 bundle + CSS 压缩(顺序: constants → engine → chuanren → mingli → bazi → app)
-# 各文件均为 IIFE 包裹, 顺序拼接无作用域冲突, engine 的 'use strict' 指令随 IIFE 保留。
+# 由 scripts/bundle.mjs(esbuild)按 ESM import 依赖图将自有模块打包为单一 bundle(target esnext)并压缩 CSS。
 cmd_bundle() {
   Step '前端 bundle'
-
-  # ── 防回归: HTML 不得有内联 <script>(2026-09-24 CSP 教训) ─────────────
-  # 裸 <script>(无 src)会让 tauri-codegen 往 CSP 注入 sha256 → script-src
-  # 含 hash → 内联事件属性全废。rebind(qimen_boot.js)只接管事件属性, 管不了
-  # <script> 标签本体 —— 必须从源头拒绝。先剥离 HTML 注释再查(注释里
-  # 提及 "<script>" 字样是合法的, 不能误报)。
-  [ -n "$PY" ] || Die 'CSP 防回归检查需要 python3(或 python) —— 未找到, 请先安装'
-  if ! "$PY" -c "
-import re, sys
-h = open(r'''$(to_native "$ROOT/qimen_app/yinpan.html")''', encoding='utf-8').read()
-h = re.sub(r'<!--.*?-->', '', h, flags=re.S)
-sys.exit(1 if re.search(r'<script>[^<]', h) else 0)
-"; then
-    Die "yinpan.html 含内联 <script>(CSP 会注入 hash 废掉内联事件), 请把代码移入 qimen_app/js/ 下的文件"
-  fi
-
-  cd "$ROOT/qimen_app/js" || Die '找不到 qimen_app/js'
-
-  local VER BANNER
-  VER=$(sed -n "s/.*const APP_VERSION = '\([^']*\)'.*/\1/p" yinpan_app.js | head -1)
-  BANNER=$(mktemp)
-  cat > "$BANNER" <<EOF
-/*!
- * 道家阴盘奇门遁甲 v${VER:-unknown} | MIT License
- * https://github.com/wrz1911/daojiayinpan
- * Copyright (c) 2026 地天泰
- *
- * 本产物含第三方开源组件:
- *   tyme4ts v1.5.2 — Copyright (c) 2024 6tail — MIT License
- *   https://github.com/6tail/tyme4ts
- * 完整许可文本见仓库根目录 LICENSE 与 licenses/tyme4ts-LICENSE。
- */
-EOF
-  # 注意: esbuild 的 stdin 管道模式走 transform API(不支持 --outfile 构建 flag), 结果须重定向 stdout
-  # --charset=utf8(2026-09-24): esbuild 默认 ascii 把中文转义成 \uXXXX(3字节→6字节),
-  #   实测 bundle 1925KB→1152KB(-40%)、gzip 539K→403K(-25%)。附带好处: bundle 里从此是
-  #   原始中文字面量, "grep 中文判断改动是否打进 bundle"恢复可用(旧教训作废)。
-  # 顺序: tyme4j(历法库, 必须最先 —— qimen_boot.js 的 window.tyme4j 别名依赖 window.tyme 已就绪;
-  #       2026-09-24 起并入 bundle, 不再独立分发, 三端少一个 ~300KB 请求)
-  #       → boot(引导) → constants → engine → chuanren → mingli → bazi → app
-  { cat tyme4j-browser.js qimen_boot.js qimen_constants.js qimen_engine_min.js qimen_chuanren.js qimen_mingli.js qimen_bazi.js qimen_click_tips.js qimen_shensha_tips.js qimen_term_tips.js yinpan_app.js; } \
-    | npx esbuild --minify --target=es2020 --loader=js --charset=utf8 > "$BANNER.body" || Die 'esbuild 打包 JS 失败'
-  # banner 在压缩**之后**前置: esbuild 会把 legal comment 挪到文件末尾, 且 stdin 模式
-  # 不支持 --banner:js, 所以自行拼接以保证版权声明稳定出现在产物开头。
-  cat "$BANNER" "$BANNER.body" > qimen_bundle.min.js
-  rm -f "$BANNER" "$BANNER.body"
-  printf '   bundle 生成: qimen_app/js/qimen_bundle.min.js (%s bytes)\n' "$(wc -c < qimen_bundle.min.js)"
-
-  # ---- CSS 压缩 ----
-  # 实测 37345 → 23572 字节(-37%), 且与未压缩版做过逐元素 computed style 比对
-  # (六大盘型共 4000+ 元素 × 41 属性, 0 差异), 可安全替换。
-  # 源文件 yinpan_app.css 保持可读不覆盖; 压缩产物另存 .min.css, 由各构建脚本
-  # 拷贝为产物目录下的 yinpan_app.css —— HTML 里的引用名保持不变。
-  npx esbuild --minify --loader=css --charset=utf8 < ../css/yinpan_app.css > ../css/yinpan_app.min.css \
-    || Die 'esbuild 压缩 CSS 失败'
-  printf '   CSS 生成: qimen_app/css/yinpan_app.min.css (%s bytes)\n' "$(wc -c < ../css/yinpan_app.min.css)"
-  cd "$ROOT"
+  # 统一由 scripts/bundle.mjs 打包(支持 ESM import 依赖图打包为单文件 IIFE, target esnext, 含 CSP 检查与 CSS 压缩)
+  node "$ROOT/scripts/bundle.mjs" || Die '前端 bundle 打包失败'
 }
 
 # ============================ linux (Tauri 桌面) ============================
@@ -452,30 +418,37 @@ deploy_web() {
 # ============================ 派发 ============================
 usage() { awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"; exit 0; }
 
-# 全局开关 --no-deploy: 先摘出来, 不往下传给子命令
+# 开关解析: 默认不自动推内网; --deploy 仅在 bundle 时显式推送内网, --no-deploy 兼容旧调用
 NO_DEPLOY=0
+DO_DEPLOY=0
 _args=()
 for _a in "$@"; do
   case "$_a" in
     -NoDeploy|--no-deploy|no-deploy) NO_DEPLOY=1 ;;
+    --deploy) DO_DEPLOY=1 ;;
     *) _args+=("$_a") ;;
   esac
 done
 if [ "${#_args[@]}" -eq 0 ]; then set --; else set -- "${_args[@]}"; fi
 
 case "${1:-all}" in
-  bundle)   shift; cmd_bundle "$@"; [ "$NO_DEPLOY" = 1 ] || deploy_web ;;
-  linux)    shift; cmd_linux "$@";  [ "$NO_DEPLOY" = 1 ] || deploy_web ;;
-  appimage) shift; cmd_appimage "$@" ;;   # 纯打包, 与网页版无关, 不部署
-  windows)  shift; cmd_windows "$@"; [ "$NO_DEPLOY" = 1 ] || deploy_web ;;
-  android)  shift; cmd_android "$@" ;;    # build-android.sh 内部自带部署
+  bundle)
+    shift; cmd_bundle "$@"
+    # 仅显式传 --deploy 才推内网(CI 与本地默认均不推内网, 网页发布由 CI 的 Pages 负责)
+    if [ "$NO_DEPLOY" = 0 ] && [ "$DO_DEPLOY" = 1 ]; then deploy_web; fi
+    ;;
+  linux)    guard_local_package "Linux 桌面安装包 (deb/rpm) —— Linux 本地不打包, 走 CI; Android 请用 npm run build:android"; shift; cmd_linux "$@" ;;
+  appimage) guard_local_package "AppImage 安装包"; shift; cmd_appimage "$@" ;;
+  windows)  guard_local_package "Windows 桌面可执行文件 (exe)"; shift; cmd_windows "$@" ;;
+  android)  shift; cmd_android "$@" ;;    # Android 允许本地打包(2026-12-31 用户明确)
   all)
     shift || true
+    if ! is_ci; then
+      guard_local_package "Linux 桌面安装包 (build / all 默认含 deb/rpm —— Linux 不本地打包; Android 请用 npm run build:android)"
+    fi
     cmd_bundle
     cmd_linux "${1:-deb,rpm}"
-    [ "$NO_DEPLOY" = 1 ] || deploy_web
-    Info '如需 Android APK: npm run build:android'
     ;;
   -h|--help|help) usage ;;
-  *) echo "未知子命令: $1"; echo "可用: bundle | linux | appimage | android | all"; exit 2 ;;
+  *) echo "未知子命令: $1"; echo "可用: bundle | linux | appimage | windows | android | all (仅 Linux 安装包本地拦截, android 本地可用)"; exit 2 ;;
 esac
