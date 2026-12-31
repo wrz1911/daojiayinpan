@@ -21,6 +21,7 @@ import { GONG_INFO, SHEN_INFO, XING_INFO, MEN_INFO } from './ui/palace-briefs.js
 import { renderChuanRen, renderChuanRenInputs } from './qimen_chuanren.js';
 import { renderMingli, renderMingliInputs, mingliYun, mingliFixLayout, mingliBtn, mingliState, getMingliData, setMingliData } from './qimen_mingli.js';
 import { setSessionTime } from './ui/session-time.js';
+import { withViewTransition } from './ui/motion.js';
 import { panState, setPanState } from './ui/pan-state.js';
 import { shanxiangChart as _shanxiangChart } from './core/shanxiang-engine.js';
 import { chuanRenChart as _chuanRenChart } from './core/chuanren-engine.js';
@@ -66,7 +67,7 @@ const KONG_ID = QM.KONG_ID;   // 空亡序号
 setPanType(1);
 // 绑定模式切换和日期选择器: 用程序化事件确保Tauri兼容
 document.querySelectorAll('input[name="panType"]').forEach(r => {
-  r.onclick = function() { let t = parseInt(this.value); setPanType(t); doPan(); };
+  r.onclick = function() { const t = parseInt(this.value, 10); withViewTransition(() => { setPanType(t); doPan(); }); };
 });
 [selY, selM, selH, selI].forEach(s => { if (s) s.onchange = doPan; });
 if (selM) selM.onchange = function() { adjDays(); doPan(); };
@@ -584,7 +585,7 @@ function panChange(dir) {
   // 必须在 doPan 之前取: doPan 会重建 panWrap 并把 _jkShow 重置为 false,
   // 之后再判断就永远是 false, 联动代码不会执行(这正是"上下局不联动"的原因)
   const jkWasOpen = !!document.getElementById('jinkoujueDIV');
-  doPan();
+  withViewTransition(() => doPan());
   // 上局/下局改了时间, 金口诀面板若原先开着就重新排一次(noScroll 避免跳回顶部)
   if (jkWasOpen) setTimeout(() => { try { toggleJinKouJue(true); } catch (e) { _logErr('panChange.jk', e && e.message); } }, 30);
 }

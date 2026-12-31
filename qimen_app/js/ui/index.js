@@ -6,6 +6,7 @@
  */
 import { initTermTips } from './term-tip.js';
 import { installErrorHandlers } from './error-log.js';
+import { installBackBridge } from './dismiss-stack.js';
 import { panState } from './pan-state.js';
 import { qimenChart } from '../core/qimen-engine.js';
 import { shanxiangChart } from '../core/shanxiang-engine.js';
@@ -18,5 +19,6 @@ if (navigator.userAgent.indexOf('Android') > -1 || window.Capacitor) {
 
 initTermTips();
 installErrorHandlers();
+installBackBridge();
 
 window.__debug = Object.assign(window.__debug || {}, { qimenChart, shanxiangChart, chuanRenChart, jinkoujueChart, panState });

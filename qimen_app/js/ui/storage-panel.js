@@ -10,10 +10,13 @@
  */
 import { logErr } from './error-log.js';
 import { escHtml } from './format-util.js';
+import { pushDismissLayer } from './dismiss-stack.js';
 
 export const STORAGE_KEY = 'qimen_saved';
 const STORAGE_FILE = 'backups.json';
 const STORAGE_DIR = 'qimen';
+
+let _sheetLayerPop = null;
 
 export function createStoragePanel(deps) {
   const {
@@ -91,6 +94,8 @@ function _openSheet(html) {
   overlay.style.display = 'block';
   overlay.style.opacity = '0';
   sheet.style.display = 'block';
+  if (_sheetLayerPop) { _sheetLayerPop(); _sheetLayerPop = null; }
+  _sheetLayerPop = pushDismissLayer(() => _closeSheet(), () => sheet.style.display === 'block');
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       overlay.style.opacity = '1';
@@ -100,6 +105,7 @@ function _openSheet(html) {
 }
 
 function _closeSheet() {
+  if (_sheetLayerPop) { const pop = _sheetLayerPop; _sheetLayerPop = null; pop(); }
   let overlay = document.getElementById('sheetOverlay');
   let sheet = document.getElementById('bottomSheet');
   if (overlay) { overlay.style.opacity = '0'; setTimeout(() => {overlay.style.display='none';}, 250); }

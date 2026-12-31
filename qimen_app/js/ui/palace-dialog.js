@@ -1,3 +1,4 @@
+import { pushDismissLayer } from './dismiss-stack.js';
 /**
  * 宫位解释弹窗组件 —— UI 层 ESM 模块(第二阶段第一刀, 2026-12-31)
  * ------------------------------------------------------------------
@@ -207,6 +208,12 @@ export function createPalaceDialog(deps) {
     tpl.innerHTML = h;
     const overlay = tpl.content.firstElementChild;
     document.body.appendChild(overlay);
+    let popLayer = null;
+    const closeOverlay = () => {
+      if (popLayer) { popLayer(); popLayer = null; }
+      if (overlay.parentNode) overlay.remove();
+    };
+    popLayer = pushDismissLayer(closeOverlay, () => !!overlay.parentNode);
 
     // 标签切换逻辑(与原 switchPalaceTab 样式行为一致, 收在组件闭包内不再挂 window)
     const tabsEl = document.getElementById(tabId + '_tabs');
@@ -236,13 +243,13 @@ export function createPalaceDialog(deps) {
     if (closeBtn) {
       closeBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (overlay.parentNode) overlay.remove();
+        closeOverlay();
       });
     }
 
     // 遮罩背景点击关闭; 内容区点击不冒泡关闭
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay && overlay.parentNode) overlay.remove();
+      if (e.target === overlay) closeOverlay();
     });
   }
 

@@ -5,6 +5,7 @@
  * _xpCalcJu 与编辑高亮宫号通过回调写入宿主状态; 推算与重绘通过回调委托宿主执行。
  */
 import { xpBuildFw } from '../core/xinpan-engine.js';
+import { pushDismissLayer } from './dismiss-stack.js';
 
 const GONG_NAMES = {1:'坎',2:'坤',3:'震',4:'巽',6:'乾',7:'兑',8:'艮',9:'离'};
 
@@ -42,19 +43,33 @@ function openJuSelect(gan) {
     '<button id="xpJuBtn5" style="display:block;width:100%;padding:10px;margin:6px 0;border:1px solid var(--c-border);border-radius:8px;background:var(--c-bg);color:var(--c-text);font-size:15px;cursor:pointer">'+ju5Label+'</button>' +
     '</div>';
   document.body.appendChild(dlg);
+  let popJu = null;
+  const closeJu = () => {
+    if (popJu) { popJu(); popJu = null; }
+    if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+  };
+  popJu = pushDismissLayer(closeJu, () => !!dlg.parentNode);
 
   document.getElementById('xpJuBtn2').addEventListener('click', () => {
     setCalcJu(yinYangLabel + '2局');
     getXpData()[2].di2 = jiGan2;
-    dlg.parentNode.removeChild(dlg);
+    closeJu();
   });
   document.getElementById('xpJuBtn5').addEventListener('click', () => {
     setCalcJu(yinYangLabel + '5局');
     getXpData()[2].di = kunGan5;
     getXpData()[2].di2 = gan;
-    dlg.parentNode.removeChild(dlg);
+    closeJu();
   });
-  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.parentNode.removeChild(dlg); });
+  dlg.addEventListener('click', e => { if (e.target === dlg) closeJu(); });
+}
+
+let _editorLayerPop = null;
+function closeEditorOverlay(overlay) {
+  if (_editorLayerPop) { const pop = _editorLayerPop; _editorLayerPop = null; pop(); }
+  overlay.style.display = 'none';
+  setEditGong(0);
+  onRerender();
 }
 
 function open(g) {
@@ -66,7 +81,7 @@ function open(g) {
 	    overlay = document.createElement('div');
 	    overlay.id = 'xpOverlay';
 	    overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.4);z-index:999;display:flex;align-items:center;justify-content:center';
-	    overlay.addEventListener('click', e => { if (e.target === overlay) { overlay.style.display = 'none'; setEditGong(0); onRerender(); } });
+	    overlay.addEventListener('click', e => { if (e.target === overlay) closeEditorOverlay(overlay); });
 	    document.body.appendChild(overlay);
 	  }
 	  let cats = [
@@ -100,6 +115,8 @@ function open(g) {
 
 	  overlay.innerHTML = h;
 	  overlay.style.display = 'flex';
+	  if (_editorLayerPop) { _editorLayerPop(); _editorLayerPop = null; }
+	  _editorLayerPop = pushDismissLayer(() => closeEditorOverlay(overlay), () => overlay.style.display === 'flex');
 
 	  // === 事件委托: 所有符号按钮点击由卡片统一处理 ===
 	  let card = document.getElementById('xpEditorCard');
@@ -136,11 +153,7 @@ function open(g) {
 	  // 关闭按钮
 	  let closeBtn = document.getElementById('xpCloseBtn');
 	  if (closeBtn) {
-	    closeBtn.addEventListener('click', () => {
-	      overlay.style.display = 'none';
-	      setEditGong(0);
-	      onRerender();
-	    });
+	    closeBtn.addEventListener('click', () => closeEditorOverlay(overlay));
 	  }
 
 	  // 推算全盘按钮

@@ -14,6 +14,7 @@ import { buildXuanNvMap, buildXuanNv4Map } from '../core/aux-deities.js';
 import { rotatePalaces, recalcPalaceMarks } from '../core/palace-rules.js';
 import { buildPaipanGrid, colorSpan, anGanColor } from './grid-view.js';
 import { showJinKouHelp, showXuanNvHelp } from './help-dialog.js';
+import { lightTap } from './haptics.js';
 
 const CHANGSHENG = QM.CHANGSHENG;
 const CS_IDX = QM.CS_IDX;
@@ -137,6 +138,7 @@ export function showYixing() {
 }
 
 export function tianmenDihu() {
+  lightTap();
   try{
   if (_shenShow) { _shenShow = 0; clearWaipan(); }
   if (_xnShow) { _xnShow = false; clearWaipan(); }   // 与玄女十六字诀互斥(同一批外盘位)
@@ -238,6 +240,7 @@ function _bindLongPress(id, fn) {
 }
 
 export function xuanNv16() {
+  lightTap();
   if (_xnLongPressed) { _xnLongPressed = false; return; }   // 长按已弹说明, 不再切换外盘
   try {
     if (_tmdhShow) { _tmdhShow = false; clearWaipan(); }   // 与天门地户互斥
@@ -271,6 +274,7 @@ export function xuanNv16() {
 }
 
 export function showState() {
+  lightTap();
   if (!_palaces()) return;
   _stateShowing = !_stateShowing;
   syncToggleBtns();
@@ -294,6 +298,7 @@ export function showState() {
 }
 
 export function shen12(type) {
+  lightTap();
   // 互斥: 如果天门地户在显示，先关闭
   if (_tmdhShow) tianmenDihu();
   // 如果已显示同类型则关闭

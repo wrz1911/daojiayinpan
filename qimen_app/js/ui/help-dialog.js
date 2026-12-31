@@ -5,6 +5,7 @@
  * 原生事件绑定: 目录跳转(支持 lazy 单章渲染与非 lazy 滚动定位) / 右上角关闭 / 点击遮罩关闭。
  */
 import { logErr } from './error-log.js';
+import { pushDismissLayer } from './dismiss-stack.js';
 import { JK_HELP } from './help-jk-data.js';
 import { XN_HELP } from './help-xn-data.js';
 
@@ -62,12 +63,18 @@ export function showHelpDialog(dlgId, DATA) {
     const root = holder.firstChild;
     root._data = DATA;
     document.body.appendChild(root);
+    let popLayer = null;
+    const closeRoot = () => {
+      if (popLayer) { popLayer(); popLayer = null; }
+      root.remove();
+    };
+    popLayer = pushDismissLayer(closeRoot, () => document.body.contains(root));
 
     // 原生事件绑定(替代原内联 onclick 与 window._helpGo): 目录跳转 / 关闭按钮 / 遮罩关闭
     root.addEventListener('click', (e) => {
-      if (e.target === root) { root.remove(); return; }
+      if (e.target === root) { closeRoot(); return; }
       const closeEl = e.target.closest('[data-help-close]');
-      if (closeEl) { e.stopPropagation(); root.remove(); return; }
+      if (closeEl) { e.stopPropagation(); closeRoot(); return; }
       const link = e.target.closest('[data-help-bi]');
       if (!link) return;
       e.stopPropagation();

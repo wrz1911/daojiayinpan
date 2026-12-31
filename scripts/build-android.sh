@@ -182,6 +182,9 @@ if [ -f "$manifest" ]; then
   if ! grep -q 'permission\.SMS' "$manifest"; then
     sed -i 's|<application|    <uses-permission android:name="android.permission.SMS" tools:node="remove" />\n    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />\n    <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />\n    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />\n    <uses-permission android:name="android.permission.BROADCAST_SMS" tools:node="remove" />\n<application|' "$manifest"
   fi
+  if ! grep -q 'permission.VIBRATE' "$manifest"; then
+    sed -i 's|<application|    <uses-permission android:name="android.permission.VIBRATE" />\n<application|' "$manifest"
+  fi
   if ! grep -q 'fileprovider' "$manifest"; then
     sed -i 's|</application>|  <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/></provider>\n    </application>|' "$manifest"
   fi
@@ -255,7 +258,9 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -283,6 +288,28 @@ public class MainActivity extends BridgeActivity {
             return WindowInsetsCompat.CONSUMED;
         });
         applySystemBarAppearance();
+
+        // 现代 OnBackPressedDispatcher 接管返回手势/返回键: 优先让 Web 弹窗栈关闭最上层浮层, 无浮层时放行系统默认返回
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+                if (wv == null) { runSystemDefaultBack(); return; }
+                wv.evaluateJavascript("(window.__uiHandleBack ? window.__uiHandleBack() : false) ? '1' : '0'", value -> {
+                    if (value != null && value.contains("1")) {
+                        // 已关闭一个 Web 内弹窗/抽屉, 本次返回已消费
+                    } else {
+                        runSystemDefaultBack();
+                    }
+                });
+            }
+
+            private void runSystemDefaultBack() {
+                setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+                setEnabled(true);
+            }
+        });
     }
 
     private void applySystemBarAppearance() {
@@ -342,7 +369,7 @@ public class NativeSharePlugin extends Plugin {
 }
 NSPEOF
 
-grep -q 'registerPlugin(NativeSharePlugin.class)' "$mainAct" && grep -q 'import com.getcapacitor.PluginMethod;' "$nsp" \
+grep -q 'registerPlugin(NativeSharePlugin.class)' "$mainAct" && grep -q 'OnBackPressedCallback' "$mainAct" && grep -q 'import com.getcapacitor.PluginMethod;' "$nsp" \
   && grep -q 'ACTION_SEND' "$nsp" || Die 'MainActivity / NativeSharePlugin 写入回读校验失败'
 Ok 'MainActivity(Cap9 edge-to-edge + setTextZoom100) + NativeSharePlugin(Cap9 PluginMethod) 写入并核验通过'
 

@@ -905,3 +905,15 @@ body.mode-mingli #mainDIV{ overflow: visible }
 /* 固定条是 flex **列向**容器, 已按元素天然分行; 原行 innerHTML 里的 <br> 在此会成为
    一个额外的 flex item, 凭空多出一行(实测固定条比原行高 34px)。故隐藏之。 */
 .sz-bar-cell br{ display: none }
+
+
+/* ===== UI 新红利: 原生 View Transition 与弹窗轻量入场(纯 CSS 增强, 不改布局位置与配色) ===== */
+::view-transition-old(root){ animation: 150ms ease-out both ui-vt-out; mix-blend-mode: normal; }
+::view-transition-new(root){ animation: 170ms ease-out both ui-vt-in; mix-blend-mode: normal; }
+@keyframes ui-vt-out { to { opacity: 0; } }
+@keyframes ui-vt-in { from { opacity: 0; } }
+#aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div{ animation: ui-pop-fade 0.18s ease-out; }
+@keyframes ui-pop-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce){
+  ::view-transition-old(root), ::view-transition-new(root), #aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div{ animation: none !important; }
+}

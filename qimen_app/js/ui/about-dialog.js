@@ -1,5 +1,6 @@
 /** 关于弹窗 —— UI 层 ESM 模块(由 yinpan_app.js 迁出, 第 23 轮) */
 import { logErr } from './error-log.js';
+import { pushDismissLayer } from './dismiss-stack.js';
 
 // === 关于弹窗 ===
 const APP_VERSION = '1.6.0';
@@ -27,7 +28,13 @@ export function showAbout() {
       '<button id="aboutCloseBtn" style="margin-top:16px;padding:8px 32px;border:1px solid var(--c-border);border-radius:20px;background:var(--c-bg);color:var(--c-text);font-size:14px;cursor:pointer">关闭</button>' +
       '</div>';
     document.body.appendChild(dlg);
-    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.parentNode.removeChild(dlg); });
-    document.getElementById('aboutCloseBtn').addEventListener('click', () => { dlg.parentNode.removeChild(dlg); });
+    let popLayer = null;
+    const closeDlg = () => {
+      if (popLayer) { popLayer(); popLayer = null; }
+      if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+    };
+    popLayer = pushDismissLayer(closeDlg, () => !!dlg.parentNode);
+    dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
+    document.getElementById('aboutCloseBtn').addEventListener('click', closeDlg);
   } catch(e){ logErr('about', e && e.message); }
 }

@@ -7,6 +7,7 @@
  *   · 长按: 时(1)/刻(2)/山向(4)/命理(6) → 宫位解释(showPalace); 心盘(3) → 三宫标记; 长按后 click 捕获拦截。
  */
 import { initGridEvents } from './grid-events.js';
+import { lightTap } from './haptics.js';
 
 const LONG_PRESS_PAN_TYPES = [1, 2, 4, 6];
 const SHORT_PRESS_RESERVED = [1, 2, 6];
@@ -104,6 +105,7 @@ function _showXhBar(g) {
 }
 
 function toggleXianhouMark(g) {
+  lightTap();
   g = parseInt(g, 10);
   if (!g || g === 5) return;                    // 中宫不参与
   // 重排盘/切盘型后 DOM 会重建(旧标记随之消失), 故"是否已标记"以 DOM 为准, 不能只看变量

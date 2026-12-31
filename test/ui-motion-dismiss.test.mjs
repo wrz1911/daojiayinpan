@@ -1,0 +1,127 @@
+/**
+ * UI 新红利模块测试: ui/dismiss-stack.js、ui/motion.js、ui/haptics.js 及与真实弹窗的联动
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('dismiss-stack: 后进先出、release 幂等注销、自动清理失效浮层与空栈返回 false', async () => {
+  const { pushDismissLayer, closeTopDismissLayer } = await import('../qimen_app/js/ui/dismiss-stack.js');
+  const closed = [];
+  // 清空确保基线干净
+  while (closeTopDismissLayer()) { /* 清空上一轮可能残留的测试项 */ }
+
+  assert.equal(closeTopDismissLayer(), false, '空栈返回 false');
+  const pop1 = pushDismissLayer(() => closed.push('底层弹窗'), () => true);
+  pushDismissLayer(() => closed.push('顶层局数框'), () => true);
+  assert.equal(closeTopDismissLayer(), true);
+  assert.deepEqual(closed, ['顶层局数框'], '优先关闭最后打开的顶层浮层');
+  assert.equal(closeTopDismissLayer(), true);
+  assert.deepEqual(closed, ['顶层局数框', '底层弹窗']);
+  assert.equal(closeTopDismissLayer(), false);
+
+  // release 注销与幂等
+  const relA = pushDismissLayer(() => closed.push('A'), () => true);
+  relA(); relA();
+  assert.equal(closeTopDismissLayer(), false, '已 release 的项不会被重复关闭');
+  pop1();
+
+  // 失效项(isOpen=false)自动清理跳过
+  pushDismissLayer(() => closed.push('隐藏残留项'), () => false);
+  pushDismissLayer(() => closed.push('有效弹窗'), () => true);
+  assert.equal(closeTopDismissLayer(), true);
+  assert.equal(closeTopDismissLayer(), false, '有效项关闭后隐藏的残留项被跳过且不触发其 close');
+  assert.ok(!closed.includes('隐藏残留项'));
+});
+
+test('motion: 无 startViewTransition 时同步执行; 有原生 API 时走回调且连续触发跳过上一次', async () => {
+  const { withViewTransition } = await import('../qimen_app/js/ui/motion.js');
+  // Node 默认环境 document 为 undefined -> 直接同步执行
+  let ran = false;
+  withViewTransition(() => { ran = true; });
+  assert.equal(ran, true, '非 DOM 环境同步立即执行');
+
+  // mock window/document 支持 startViewTransition
+  const prevWin = globalThis.window, prevDoc = globalThis.document;
+  const calls = [];
+  let skipped = 0;
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  globalThis.document = {
+    startViewTransition(cb) {
+      calls.push(cb);
+      return { skipTransition() { skipped++; }, finished: Promise.resolve() };
+    },
+  };
+  try {
+    let v1 = false, v2 = false;
+    withViewTransition(() => { v1 = true; });
+    assert.equal(v1, false, '回调交由 transition 调度');
+    calls[0]();
+    assert.equal(v1, true, 'transition 回调执行后更新完成');
+    withViewTransition(() => { v2 = true; });
+    assert.equal(skipped, 1, '第二次触发时 skipTransition 跳过上一次未完成动画');
+    calls[1]();
+    assert.equal(v2, true);
+  } finally {
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+  }
+});
+
+test('真实 bundle: __uiHandleBack 安装后按栈序关闭关于弹窗与历史抽屉, 空栈时不拦截返回', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  w.matchMedia = (q) => ({ matches: false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.scrollTo = () => {};
+  w.alert = () => {};
+  w.eval(bundle);
+  await sleep(180);
+
+  assert.equal(typeof w.__uiHandleBack, 'function', '__uiHandleBack 原生返回桥入口已安装');
+  assert.equal(w.__uiHandleBack(), false, '无弹窗时 __uiHandleBack 返回 false(交回系统默认返回)');
+
+  // 打开关于弹窗 -> 再打开金口诀帮助(叠在上面) -> 逐次 Back 应按后进先出顺序关闭
+  w.document.getElementById('barAboutBtn').click();
+  assert.ok(w.document.getElementById('aboutDlg'));
+  // 通过 showHelpDialog 或长按开帮助弹窗叠在上面: 用 import 的 help-dialog? 在页面里触发金口诀长按较久, 直接用另一个弹窗(心盘编辑器叠关于):
+  w.__debug.setPanType(3);
+  w.__debug.doPan();
+  await sleep(60);
+  const td4 = Array.from(w.document.querySelectorAll('td#gong4')).find((el) => !el.closest('#yixinghuandouDIV'));
+  td4.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await sleep(30);
+  const ov = w.document.getElementById('xpOverlay');
+  assert.equal(ov.style.display, 'flex', '心盘编辑器已叠在关于弹窗之上');
+
+  assert.equal(w.__uiHandleBack(), true, '第一次返回消费成功');
+  assert.equal(ov.style.display, 'none', '第一次返回只关掉最上层的心盘编辑器');
+  assert.ok(w.document.getElementById('aboutDlg'), '底层关于弹窗仍保留未受影响');
+
+  assert.equal(w.__uiHandleBack(), true, '第二次返回消费成功');
+  assert.equal(w.document.getElementById('aboutDlg'), null, '第二次返回才关掉关于弹窗');
+  assert.equal(w.__uiHandleBack(), false, '弹窗清空后返回 false 放行退后台');
+
+  // 底部历史抽屉入栈与关闭注销验证
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(40);
+  assert.equal(w.document.getElementById('bottomSheet').style.display, 'block');
+  assert.equal(w.__uiHandleBack(), true, '返回键关闭底部抽屉');
+  await sleep(320); // 等原有关闭动画 display:none 完成
+  assert.equal(w.document.getElementById('bottomSheet').style.display, 'none');
+  assert.equal(w.__uiHandleBack(), false, '抽屉关闭后已注销栈项, 不会二次触发空关闭');
+  assert.equal(w.localStorage.getItem('qimen_errlog'), null);
+
+  w.close();
+});
