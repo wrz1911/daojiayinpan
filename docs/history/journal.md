@@ -159,3 +159,44 @@
   - ⚠️ **keystore 路径的两种约定别混**: 本地把密钥放 `android/qimen-release.keystore`, 故 Gradle 里写 `rootProject.file('qimen-release.keystore')`(rootProject 即 android/); 而 **CI 把密钥放在仓库根**, 其注入的是 `file('../qimen-release.keystore')`。写错会报 `Keystore file '…\qimen-release.keystore' not found`(本次踩到, 已修正脚本)
   - **Windows 本地不产出** deb/rpm/AppImage(Linux 链路), 一律由 CI 构建; APK 本地可构建, 但 **release 签名需要 `android/qimen-release.keystore` + `android/gradle.properties` 的口令**(`android/` 不入库, 需从原开发机拷入), 缺密钥时只能打 debug 包
   - npm 11 的 allowScripts 会拦截 esbuild 的 postinstall, **实测无影响**(`@esbuild/win32-x64` 二进制随依赖装好, `npx esbuild --version` 正常), 不必批准
+
+---
+
+## 2026-12-31（跨年夜收官）：真 v1.6.0 定型、正式发布与阶段性封板固化
+
+> 本节为 2026-12-31 长周期重构与体验打磨收官时固化记录，供后续会话/过两天继续更新时快速对齐上下文，无需翻聊天流水。
+
+### 1. 为什么旧 `v1.6.0` 是「假 1.6.0」
+- 旧远端 `main` 与旧 `v1.6.0` tag 指向提交 `527f40b`：只把版本号数字改成了 `1.6.0`，源码主体仍是旧 1.5.x 架构，没有包含后续 78 个提交的 ESM 重构与体验重构。用户拍板将其定性为「假 1.6.0」并授权删除重发。
+
+### 2. 真 1.6.0 的核心技术成果（已落库于 commit `ea8e4bc`）
+- **纯原生现代 ESM 架构**：零前端框架、零 TS 编译链、零 polyfill；esbuild `target: 'esnext'` 打包 `qimen_bundle.min.js`；ESLint `ecmaVersion: 'latest'`。
+- **领域与界面解耦**：`core/` **13 个纯计算 ESM 模块**（零 DOM/window/隐式 `new Date()`，`nowYear` 显式传参）；`ui/` **36 个顶层 UI 模块**（另 `ui/jk-help/` 21 个文案分片）；主入口 `yinpan_app.js` 从 **17,085 行精简至 862 行**（铁律上限 1000 行），仅做显式 `deps` 注入与装配。
+- **CSP 与旧包袱清零**：全项目零内联 `<script>`、零内联 `on*=` 事件；`rebind`、`qimen_boot.js`、`legacy-globals.js`（`window.QM`）、`window.__uiModules` 均已删除；唯一调试全局 `window.__debug` 集中在 `ui/index.js` 安装；`needJsSquare` 与金口诀 `_jkFitFont` 等老 WebView 垫片已删（原生 `aspect-ratio` + CSS `clamp`）。
+- **回归守门 `npm test`**：`bundle.mjs` 重建 → 27 盘快照零漂移 → 66 项全字段 `core-baseline.json` 零漂移 → `node --test` **103 项全过**（31 个测试文件）→ eslint **0 errors / 0 warnings**（0 warnings 零警告守门，严禁 `eslint-disable` 掩盖）。参照基线经 `git show <冻结 commit>` + SHA-256 锁定。
+- **文档整理与 README 焕新**：归档 `docs/ui-refactor.md` → `docs/history/ui-refactor.md` 与 iDroid 未落地调研至 `docs/history/idroid-macos-research.md`；重写玉青主题 `README.md`（徽章、3 张同局模拟器透明圆角样机图 `docs/assets/screenshot-*.png`、四宫格亮点表、彩色 Alerts、玉青 Mermaid 架构图），完整保留开源声明与 AI 立场声明。
+
+### 3. 本轮打磨落地的代表性交互/视觉（现行口径）
+- **十二长生「一字简写拼音注音」**：每干一字标准简写（**生/沐/冠/临/旺/衰/病/死/墓/绝/胎/养**）0 偏差正中悬浮干上方；四正宫取本宫地支，四维宫按本宫地盘首干阴阳定阳/阴支；双干/寄干每干一列；不改 `core` `CHANGSHENG` 原表。
+- **外盘引干（`.yinGan` / `anGan`）**：窄屏字号由 12.5px 改为与宫内同源的 `var(--pan-fs-sm)`（14px，常态同大）；开启长生时按**所在宫**同口径在引干头顶标一字长生；**坎卦底部引干 `yinGan1` 注音排在字下方**，严禁临时改 `paddingTop` 往下挤（开关长生位移 0.000px）。
+- **天门地户**：末字地支配 `wxSpan` 五行色（`--wx-*` 变量零改色值），月将神名与建除（`cx-theme`）颜色不动。
+- **顶栏与历史抽屉**：手机宽度（`max-width:1099px`）6 盘型胶囊 `space-between` 均匀分散（宽屏不动）；历史筛选改原地局部刷新（复用胶囊行触发颜色渐变 + WAAPI `height` 平滑伸缩 + 列表纯淡入），空状态文字显式居中；历史删除保留 `window.confirm` 同步确认约定（测试锁定）。
+- **状态生命周期与残留清零**：向角度选局 `#xiangjuDIV`、三宫说明卡 `#xhBar` 均在切盘/重排/回放时显式清理（`panWrap` 兄弟节点切盘清理规则写入 `ui-ux.md`）。
+- **心盘与输入体验**：心盘「以此宫推算全盘」缺八神/天盘干/地盘干时显示动态缺项提示、选齐消隐；金口诀报数输入框不再每次 input 重建节点（修连打吞字）；原生 `--ime-height` 桥让报数框与底部保存抽屉避开软键盘。
+- **中宫太极恒驻**：仅限**时(1)/刻(2)/心(3)互切**启用 `taiji-core`；切往/切出山向/穿壬/命理时以临时类 `body.taiji-hold-off` 在 `vt.ready` 前禁用，防止非中心位置太极悬停（`ui-taiji-transition-scope.test.mjs` 守护）。
+- **关于弹窗链接**：GitHub 仓库地址改为可点击链接，原生 `NativeSharePlugin.openExternal`（`ACTION_VIEW` + `CATEGORY_BROWSABLE`）在手机默认浏览器打开。
+
+### 4. 真机正式包替换与发布结果（已实测核验）
+- **用户手机（无线 ADB `192.168.1.4:5555`）最终状态**：
+  - 手机只剩正式包 **`com.qimen.yinpan`（「道家阴盘」）**，版本已由 `1.5.1`(10501) 通过 **`install -r` 无损覆盖升级为 `1.6.0`(10600)**——未卸载正式包，**原排盘历史 `localStorage` 存档完整保留**；
+  - Debug 测试包 **`com.qimen.yinpan.modtest`（星枢测试版）已卸载**。卸载前其私有数据备份在电脑持久目录 **`/home/wrz/qimen-dist/backup-modtest-data-20261231.tar`**（原 `/tmp` 副本防重启清空已做持久化拷贝）；
+  - 本机正式签名的 release APK 同时留存于 **`/home/wrz/qimen-dist/yinpan_1.6.0_signed_release.apk`**（2.0 MB）。本机正式 keystore `qimen-release.keystore` 与密码位于 `android/gradle.properties`（`QIMEN_STORE_PASSWORD`/`QIMEN_KEY_PASSWORD`），证书 SHA-256 为 `5376ae5f…e8a9`。
+- **GitHub 真 `v1.6.0` 发版结果**：
+  - 已删除旧 Release `v1.6.0` 与远端/本地旧 tag（`527f40b`），`main` 推送至 `ea8e4bc`（78 个提交 fast-forward），重推 `v1.6.0` tag 指向 `ea8e4bc`；
+  - **CI Release workflow run `52993540316` 全部 6 个 job（lint / android / macos / linux / windows / release）`success`**；于北京时间 **2026-12-31 23:54:45** 正式发布 GitHub Release `v1.6.0`（Latest）：<https://github.com/wrz1911/daojiayinpan/releases/tag/v1.6.0>；
+  - 产物共 6 个：`yinpan_1.6.0_android.apk`、`yinpan_1.6.0_linux_amd64.deb`、`yinpan_1.6.0_linux_x86_64.AppImage`、`yinpan_1.6.0_linux_x86_64.rpm`、`yinpan_1.6.0_macos.zip`、`yinpan_1.6.0_windows.exe`；`gh-pages` 网页版已由 CI 自动重新部署。
+- **本机收工状态**：Android 模拟器 `qimen35` 已关闭（其它 QEMU/Mac 虚拟机未动），adb `forward` 已清理，后台 CI 监控已停，仓库工作区干净，会话无自动续跑 goal。
+
+### 5. 过两天回来继续更新时的注意点
+- 若要继续打**静默测试包**到手机，`.modtest` 已被卸载：需重新打 `modtest` debug 包装（会与正式包并存），装完记得恢复 `applicationId` / `strings.xml`；若用户满意也可继续用正式签名包 `install -r` 更新正式包（保留数据）。
+- 若测试数继续增加，README 徽章与正文中的 `103` 与 `AGENTS.md` 中的测试数属快照数字，可按 `npm test` 实跑更新（非硬锁测试）。
