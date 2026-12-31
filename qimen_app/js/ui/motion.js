@@ -190,3 +190,21 @@ export function playSoftFadeIn(el, dy = 6, duration = 190) {
     return false;
   }
 }
+
+/**
+ * 纯 opacity 淡入(绝不包含 transform 位移, 绝不改变元素几何尺寸/位置, 不写内联 style):
+ * 专供外圈神将/玄女字与宫内人神/地神等高密度星神字符开启时柔和浮现, 不干扰阴干对齐与宫格正方形测量。
+ * fill 默认 none 播完不留合成层残留; jsdom 无 animate 或 prefers-reduced-motion 直接返回 false。
+ */
+export function playTextFadeIn(el, duration = 180) {
+  if (!el || typeof el.animate !== 'function' || prefersReducedMotion()) return false;
+  try {
+    el.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: Math.max(0, duration), easing: 'ease-out' }
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}

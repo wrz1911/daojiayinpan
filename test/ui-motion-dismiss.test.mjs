@@ -192,6 +192,24 @@ test('华丽视觉动效模块安全契约: 非 DOM/不支持 WAAPI 环境下初
   assert.equal(cbCalled, true, '无 DOM 时入场完成回调立即执行');
   assert.doesNotThrow(() => playZhiFuAura(4));
   assert.doesNotThrow(() => installRippleFx());
+  // playTextFadeIn: 纯 opacity 关键帧绝不含 transform(不挪位置), 无 animate / reduced-motion 安全跳过
+  {
+    const { playTextFadeIn } = await import('../qimen_app/js/ui/motion.js');
+    const prevWin = globalThis.window;
+    assert.equal(playTextFadeIn(null), false);
+    assert.equal(playTextFadeIn({}), false, '无 animate 环境返回 false 不报错');
+    let capturedKf = null;
+    const fakeEl = { animate(kf, opts) { capturedKf = { kf, opts }; return { finished: Promise.resolve() }; } };
+    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    try {
+      assert.equal(playTextFadeIn(fakeEl, 175), true);
+      assert.deepEqual(capturedKf.kf, [{ opacity: 0 }, { opacity: 1 }], '关键帧只含 opacity 绝不含 transform 位移');
+      globalThis.window = { matchMedia: () => ({ matches: true }) };
+      assert.equal(playTextFadeIn(fakeEl), false, 'prefers-reduced-motion 开启时跳过淡入动画');
+    } finally {
+      globalThis.window = prevWin;
+    }
+  }
 });
 
 test('compass-bg: reduced-motion 运行时切换零 rAF 空转、恢复动画、后台暂停与幂等注入', async () => {

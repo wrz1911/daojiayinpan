@@ -9,7 +9,7 @@
 import { QM } from '../core/constants.js';
 import { wxSpan } from './grid-view.js';
 import { logErr } from './error-log.js';
-import { playSoftFadeIn } from './motion.js';
+import { playSoftFadeIn, playTextFadeIn } from './motion.js';
 import { lightTap } from './haptics.js';
 import {
   JK_WX_NAME, JK_ZHI_WX, jinkoujueChart, jinkoujueDun, jinkoujueYinKe,
@@ -28,7 +28,7 @@ let _renShenMap = null;
 function paintDiBaShen(show) {
   for (let g = 1; g <= 9; g++) {
     const el = document.getElementById('dshen' + g);
-    if (el) el.textContent = (show && _diShenMap && _diShenMap[g]) ? _diShenMap[g] : '';
+    if (el) { el.textContent = (show && _diShenMap && _diShenMap[g]) ? _diShenMap[g] : ''; if (el.textContent) playTextFadeIn(el, 170); }
   }
 }
 
@@ -380,7 +380,7 @@ function toggleDiBaShen() {
 function paintRenBaShen(show) {
   for (let g = 1; g <= 9; g++) {
     const el = document.getElementById('rshen' + g);
-    if (el) el.textContent = (show && _renShenMap && _renShenMap[g]) ? _renShenMap[g] : '';
+    if (el) { el.textContent = (show && _renShenMap && _renShenMap[g]) ? _renShenMap[g] : ''; if (el.textContent) playTextFadeIn(el, 170); }
   }
 }
 

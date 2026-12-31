@@ -15,7 +15,7 @@ import { rotatePalaces, recalcPalaceMarks } from '../core/palace-rules.js';
 import { buildPaipanGrid, colorSpan, anGanColor } from './grid-view.js';
 import { showJinKouHelp, showXuanNvHelp } from './help-dialog.js';
 import { lightTap } from './haptics.js';
-import { prefersReducedMotion } from './motion.js';
+import { prefersReducedMotion, playTextFadeIn } from './motion.js';
 
 const CHANGSHENG = QM.CHANGSHENG;
 const CS_IDX = QM.CS_IDX;
@@ -215,6 +215,7 @@ export function tianmenDihu() {
       }
       el2.style.fontSize = '12px';
       el2.style.lineHeight = '15px';
+      playTextFadeIn(el2, 200);
     } else {
       el2.innerHTML = '';
       el2.style.fontSize = '';
@@ -271,7 +272,7 @@ export function xuanNv16() {
     // 四维宫那四个字(雷火风豹)同属十六字诀, 一起显隐
     for (let g = 1; g <= 9; g++) {
       const el = document.getElementById('w4' + g);
-      if (el) el.textContent = (_xnShow && _xn4Map && _xn4Map[g]) ? _xn4Map[g] : '';
+      if (el) { el.textContent = (_xnShow && _xn4Map && _xn4Map[g]) ? _xn4Map[g] : ''; if (el.textContent) playTextFadeIn(el); }
     }
     for (const z in WPOF) {
       const el = document.getElementById('waipan' + WPOF[z]);
@@ -282,6 +283,7 @@ export function xuanNv16() {
         el.style.lineHeight = '18px';
         el.style.whiteSpace = 'nowrap';
         el.style.color = 'var(--wx-jin)';   // 十六字诀整体随五行金
+        playTextFadeIn(el);
       } else {
         el.textContent = '';
         el.style.fontSize = ''; el.style.lineHeight = ''; el.style.whiteSpace = '';
@@ -345,6 +347,7 @@ export function shen12(type) {
       el.style.fontSize = '12px';
       el.style.lineHeight = '15px';
       el.style.color = 'var(--c-text)';
+      playTextFadeIn(el);
     }
   }
 }
