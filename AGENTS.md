@@ -116,6 +116,8 @@
 
 ## 构建与本地验证命令
 
+- **平台优先级（用户 2026-12-31 明确）**：**本应用主战场是手机（Android / WebView）**；桌面版后续另有专门的工程（Qt / libui 方向），Tauri 桌面壳与桌面宽屏仅做基础兼容维护即可，前端视觉与原生手感打磨**以手机端体验为第一优先级**。
+
 ### iDroid 手机端 ARM64 macOS 调研与远程连接指南（用户 2026-12-31 提供真机环境并实测确认在跑 macOS）
 
 - **定位（为什么这就是我们要的 ARM 环境）**：用户手机中已安装 iDroid 并成功运行 **ARM64 macOS 且开启了硬件加速**（Metal 经 `metal2vulkan` 走手机 GPU）。iDroid 是 KernelSU 作者 weishu（tiann）的开源项目：**不是模拟器也不是 hypervisor 硬件虚拟机**，而是用自研 `ikernel`（seccomp 拦截系统调用 + 模拟 Mach IPC / IOKit）让 Apple 未修改的 **arm64** 二进制直接跑在 **ARM64 安卓手机 CPU** 上（原生执行速度）。来源：[官方 README](https://github.com/tiann/iDroid) 与 [docs/architecture.md](https://github.com/tiann/iDroid/blob/main/docs/architecture.md)。
