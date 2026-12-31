@@ -116,6 +116,15 @@
 
 ## 构建与本地验证命令
 
+### macOS 远程调试环境（用户 2026-12-31 提供，备查，非紧急任务）
+
+- **入口**：内网 Mac 可直接 `ssh mac` 免密登录（已实测连通，无需密码）；**Windows 构建不用本机管，留给 GitHub CI**。
+- **已验证硬件与系统**：Intel `x86_64`（非 Apple Silicon），macOS `26.7.3`。
+- **工具链 PATH 注意**：非交互 SSH 默认 PATH 下未找到 `node`/`cargo`，登录后先执行 `ssh mac 'zsh -lc "which node cargo rustc"'` 或 `source ~/.zprofile` 加载登录 shell 环境再确认工具链。
+- **与 CI 的架构差异**：CI 中 `macos` job 用 `runs-on: macos-latest`（GitHub 现为 Apple Silicon arm64），本台为 Intel x86_64；本机调试用 `x86_64-apple-darwin` 原生编译即可在这台 Mac 上直接运行测试，若需对齐 CI 产物或跨架构再议。
+- **使用边界**：用户明确说「不着急做，只是告知可以用」，平时前端验证仍以 Android 模拟器 / 真实 Wayland WebKitGTK 为主；搭建 Mac 编译环境或调 Mac 版前先与用户确认时机；任何远端 push/tag/CI 仍需用户明确发版指令。
+
+
 ```bash
 npm install --legacy-peer-deps --allow-remote=all    # npm 12 需加 --allow-remote=all(本地)
 npm run build:bundle          # 重建入库前端 bundle 与压缩 CSS(改 JS/CSS 后必跑)
