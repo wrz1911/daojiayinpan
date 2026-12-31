@@ -116,29 +116,17 @@
 
 ## 构建与本地验证命令
 
-### macOS 远程调试环境（用户 2026-12-31 提供，备查，非紧急任务）
+### macOS 远程调试环境（用户 2026-12-31 提供与补充，备查，非紧急任务）
 
-- **入口**：内网 Mac 可直接 `ssh mac` 免密登录（已实测连通，无需密码）；**Windows 构建不用本机管，留给 GitHub CI**。
-- **已验证硬件与系统**：Intel `x86_64`（非 Apple Silicon），macOS `26.7.3`。
-- **工具链 PATH 注意**：非交互 SSH 默认 PATH 下未找到 `node`/`cargo`，登录后先执行 `ssh mac 'zsh -lc "which node cargo rustc"'` 或 `source ~/.zprofile` 加载登录 shell 环境再确认工具链。
-- **与 CI 的架构差异**：CI 中 `macos` job 用 `runs-on: macos-latest`（GitHub 现为 Apple Silicon arm64），本台为 Intel x86_64；本机调试用 `x86_64-apple-darwin` 原生编译即可在这台 Mac 上直接运行测试，若需对齐 CI 产物或跨架构再议。
-- **使用边界**：用户明确说「不着急做，只是告知可以用」，平时前端验证仍以 Android 模拟器 / 真实 Wayland WebKitGTK 为主；搭建 Mac 编译环境或调 Mac 版前先与用户确认时机；任何远端 push/tag/CI 仍需用户明确发版指令。
-
-
-```bash
-npm install --legacy-peer-deps --allow-remote=all    # npm 12 需加 --allow-remote=all(本地)
-npm run build:bundle          # 重建入库前端 bundle 与压缩 CSS(改 JS/CSS 后必跑)
-npm run dev / dev:desktop     # 本机网页 / Tauri 桌面热重载调试(不推内网)
-node scripts/snapshot.js      # 盘面快照回归(重构地基时扩为六盘全字段)
-npx eslint qimen_app/js/*.js  # eslint 检查(0 error 为通过)
-npx tauri build --no-bundle   # 本地 Linux 桌面裸编译(不打 deb/rpm/AppImage)
-npm run build:android         # 本地打 Android APK(release 加 -- --release; 安卓验证阶段才用)
-npm run release -- X.Y.Z      # 正式发版入口(仅在用户明确指示发版时用)
-```
-
-- **打包规则**：本地不打包**仅限 Linux 桌面安装包**（`build:linux` / `build:appimage` / 默认 `build` 非 CI 只提示并 `exit 0`）；Android 本地允许打包且与 CI 共用 `scripts/build-android.sh`。
-- 本机 Android SDK：`/home/wrz/Android/sdk`（本地打包与 adb 调试共用），已装 `build-tools 37.0.0`、`platforms/android-37.0`、`cmdline-tools 24.0`、`platform-tools 37.0.3`。
-- 本地签名文件：根目录 `qimen-release.keystore`（权限 600、已 gitignore），最新 GPG 加密备份在 `~/qimen-sign-backup/qimen-release.keystore.20261231.asc`；GitHub Secrets `KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` 已配套更新为同一套。
+- **入口与分工**：内网 Mac 可直接 `ssh mac` 免密登录（已实测连通）；**Windows 构建不用本机管，留给 GitHub CI**。
+- **已验证硬件/系统/工具现状（2026-12-31 实测）**：
+  - Intel `x86_64`（非 Apple Silicon），macOS `26.7.3`；
+  - **Xcode 已装**：`Xcode 26.5 (Build 17F42)`，`xcode-select -p` 已正确指向 `/Applications/Xcode.app/Contents/Developer`；
+  - **尚未安装**（登录 shell `zsh -lc` 与常见路径均查过）：Homebrew、Node/npm（`~/.nvm`、`/usr/local/bin` 均无）、Rust/rustup（`~/.cargo`、`~/.rustup` 均不存在）。届时安装 Rust 用 rustup 官方脚本、Node 用官方安装包或 nvm（装前与用户确认）。
+- **用户明确编译要求**：**编译「带 ARM 的通用包」（Universal 双架构 `universal-apple-darwin`，同时包含 `x86_64` + `arm64` 两个 slice），不要只编 x86 原生单架构**；Rust 需 `rustup target add x86_64-apple-darwin aarch64-apple-darwin` 两个目标，Tauri 构建带 `--target universal-apple-darwin`（如 `npx tauri build --bundles dmg --target universal-apple-darwin`）。
+- **本机运行边界**：这台 Intel Mac **只能运行通用包中的 `x86_64` slice**（本机直接打开验证用 `x86_64`），无法本机运行 arm slice；**ARM 测试机用户稍后提供**，届时再到 ARM 机上验证 arm 运行。
+- **CI 对齐参数**（`.github/workflows/release.yml` macos job）：`runs-on: macos-latest`（CI 是 arm64）、Node `26`、Rust `stable`（`dtolnay/rust-toolchain@stable`）；构建步骤为 `npm install --legacy-peer-deps`（npm>=12 加 `--allow-remote=all`）→ `npm run build:bundle` → 按 workflow 拷贝 `yinpan_app.min.css`（改名为 `yinpan_app.css`）/ `qimen_bundle.min.js` / `gong_detail_data.js` / `yinpan.html` 到 `web/qimen_app/` 并生成 `web/index.html` 跳转页 → `npx tauri build --bundles dmg`；版本号 CI 从 tag 注入 `src-tauri/tauri.conf.json`（本地调试勿改正式版本号、绝不 push 远端或打 tag）。
+- **执行边界**：用户明确说不着急（后续给 ARM 机），平时前端验证仍以 Android 模拟器 / 真实 Wayland WebKitGTK 为主；真正开始往 Mac 安装工具链或编译前先与用户确认时机。
 
 ## 算法核心决策（术数口径，重构不得擅动）
 
