@@ -1239,7 +1239,9 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 #bottomSheet{
   background:color-mix(in srgb, var(--c-bg) 97%, transparent) !important;
   backdrop-filter:none;
-  transition:transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  /* 软键盘避让(Android 注入 --ime-height): 键盘弹出时抽屉被平滑顶到键盘正上方不被遮住输入框; 无变量时回退 0px 与内联 bottom:0 一致 */
+  bottom:var(--ime-height, 0px) !important;
+  transition:transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.2s ease-out !important;
   box-shadow:0 -14px 48px rgba(0,0,0,0.20), 0 -1px 0 rgba(13,194,179,0.45), 0 0 0 1px color-mix(in srgb, var(--c-theme) 22%, rgba(222,173,104,0.3));
 }
 #sheetOverlay{
@@ -1640,4 +1642,6 @@ select:focus-visible, input:focus-visible, button:focus-visible,
   #jinkoujueDIV [data-jkadv], #jinkoujueDIV [data-jk], [id^="palace_tab_"][id$="_tabs"] > span,
   #sheetFilters .sheetFilterBtn, #sheetHistoryList > div, #sheetSaveBtn, #sheetCancelBtn,
   #xpEditorCard .xp-btn, #xpAutoFillBtn, #xpJuBtn2, #xpJuBtn5, #xiangjuDIV [data-xj-refresh]{ transition-property:background-color, background, color, border-color, box-shadow, opacity !important; }
+  /* 底部抽屉避让键盘的 bottom 过渡关闭, 但保留 transform 滑入滑出(其关闭依赖 300ms 定时器隐藏, 不可关 transform 过渡) */
+  #bottomSheet{ transition-property:transform !important; }
 }

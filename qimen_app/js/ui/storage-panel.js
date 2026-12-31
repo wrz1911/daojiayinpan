@@ -134,6 +134,8 @@ function _openSheet(html) {
 
 function _closeSheet() {
   _clearSheetCloseTimers();
+  // 关闭抽屉时主动 blur 聚焦输入框使手机软键盘同步收起, 与抽屉落回原位动作整齐同步
+  try { const act = document.activeElement; if (act && typeof act.blur === 'function' && (act.tagName === 'INPUT' || act.tagName === 'TEXTAREA')) act.blur(); } catch {}
   if (_sheetLayerPop) { const pop = _sheetLayerPop; _sheetLayerPop = null; pop(); }
   let overlay = document.getElementById('sheetOverlay');
   let sheet = document.getElementById('bottomSheet');

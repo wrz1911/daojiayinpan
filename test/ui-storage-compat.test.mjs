@@ -346,3 +346,43 @@ test('历史筛选状态与保存 mode 隔离: 筛选「全部/其他类」后�
   assert.equal(w.document.querySelector('input[name="panType"]:checked')?.value, '2', '旧 mode 空但 params.panType=2 的记录回放仍优先按 panType 切回刻盘');
   assert.equal(w.localStorage.getItem('qimen_errlog'), null, '全程零错误日志');
 });
+
+test('底部抽屉软键盘避让: CSS 通过 --ime-height 顶起抽屉, 关闭抽屉时自动 blur 输入框收起键盘', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'qimen_app/css/yinpan_app.css'), 'utf8');
+  assert.ok(css.includes('bottom:var(--ime-height, 0px) !important'), '#bottomSheet 含 --ime-height 避让规则');
+  assert.ok(css.includes('bottom 0.2s ease-out'), 'bottom 避让变化带平滑过渡');
+  assert.ok(css.includes('#bottomSheet{ transition-property:transform !important; }'), 'reduced-motion 下只关 bottom 过渡保留 transform 滑入滑出');
+});
+
+test('关闭底部保存抽屉时聚焦的输入框会被主动 blur(配合键盘同步收起), 不影响正常保存', async (t) => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  t.after(() => { try { w.localStorage.removeItem('qimen_errlog'); w.localStorage.removeItem('qimen_saved'); } catch {} try { w.close(); } catch {} });
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.scrollTo = () => {};
+  w.alert = () => {};
+  w.eval(bundle);
+  await sleep(180);
+  w.localStorage.removeItem('qimen_saved');
+
+  w.document.getElementById('barSaveBtn').click();
+  await sleep(380); // 等自动聚焦计时器触发
+  const inp = w.document.getElementById('sheetSaveName');
+  inp.focus();
+  assert.equal(w.document.activeElement, inp, '打开保存抽屉后输入框已聚焦');
+  inp.value = '键盘避让验证';
+  // 点「取消」触发 _closeSheet
+  w.document.getElementById('sheetCancelBtn').click();
+  await sleep(40);
+  assert.notEqual(w.document.activeElement, inp, '关闭抽屉时输入框已 blur 不再聚焦(软键盘随之收起)');
+  await sleep(340);
+  assert.equal(w.document.getElementById('bottomSheet').style.display, 'none', '抽屉按原 300ms 计时器正常隐藏');
+  assert.equal(w.localStorage.getItem('qimen_errlog'), null, '零内部错误');
+});
+
