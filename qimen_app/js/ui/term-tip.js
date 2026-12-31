@@ -7,6 +7,8 @@
  */
 import { SHENSHA_TIPS } from './tips-shensha.js';
 import { SHISHEN_TIPS, ZHANGSHENG_TIPS, NAYIN_TIPS } from './tips-terms.js';
+import { pushDismissLayer } from './dismiss-stack.js';
+import { playSoftFadeIn } from './motion.js';
 
 const TIP_TABLES = { SHENSHA_TIPS, SHISHEN_TIPS, ZHANGSHENG_TIPS, NAYIN_TIPS };
 
@@ -16,6 +18,7 @@ const TIP_TABLES = { SHENSHA_TIPS, SHISHEN_TIPS, ZHANGSHENG_TIPS, NAYIN_TIPS };
  */
 export function createTermTips(deps) {
   const { getTable } = deps;
+  let popLayer = null;
 
   const CATS = {
     '神煞': { table: 'SHENSHA_TIPS', title: '神煞', showJX: true, file: 'ui/tips-shensha.js' },
@@ -69,13 +72,20 @@ export function createTermTips(deps) {
     ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.45);' +
       'z-index:1000;display:none;align-items:center;justify-content:center';
     ov.addEventListener('click', function (e) {
-      if (e.target === ov) ov.style.display = 'none';
+      if (e.target === ov) closeTermTip();
     });
     document.body.appendChild(ov);
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && ov.style.display === 'flex') ov.style.display = 'none';
+      if (e.key === 'Escape' && ov.style.display === 'flex') closeTermTip();
     });
     return ov;
+  }
+
+  // 统一关闭出口: 先注销返回栈项再同步隐藏单例 DOM(与宫详情等弹窗一样支持 Android 返回键先关气泡再关底层弹窗)
+  function closeTermTip() {
+    if (popLayer) { popLayer(); popLayer = null; }
+    const ov = document.getElementById('termTipOverlay');
+    if (ov) ov.style.display = 'none';
   }
 
 
@@ -124,7 +134,11 @@ export function createTermTips(deps) {
     ov.innerHTML = h;
     ov.style.display = 'flex';
     let btn = document.getElementById('termTipClose');
-    if (btn) btn.addEventListener('click', function () { ov.style.display = 'none'; });
+    if (btn) btn.addEventListener('click', closeTermTip);
+    // 连续打开不同词条时替换旧的栈项, 保证栈内最多只有一条术语气泡记录不堆积
+    if (popLayer) { popLayer(); popLayer = null; }
+    popLayer = pushDismissLayer(closeTermTip, () => ov.style.display === 'flex');
+    playSoftFadeIn(ov.firstElementChild, 8, 200);
   }
 
   function termSpan(cat, name, colorStyle, label) {

@@ -1248,6 +1248,28 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 }
 [id^="palace_tab_"][id$="_tabs"] > span:active{ transform:scale(0.95); }
 
+/* 术语释义气泡(#termTipOverlay): 层级高于普通弹窗(10005), 支持从宫详情等弹窗内点开词条叠加查看;
+   卡片保持原内联 overflow-y:auto 滚动, 绝不写 overflow:hidden */
+#termTipOverlay{
+  z-index:10020 !important;
+  background-color:rgba(7, 32, 38, 0.42) !important;
+  backdrop-filter:blur(9px) saturate(1.15);
+}
+@media (prefers-color-scheme: dark){
+  #termTipOverlay{ background-color:rgba(3, 12, 22, 0.58) !important; }
+}
+#termTipOverlay > div{
+  position:relative;
+  background:color-mix(in srgb, var(--c-bg) 95%, transparent) !important;
+  border-radius:16px !important;
+  box-shadow:0 24px 64px rgba(0,0,0,0.24), 0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, transparent) !important;
+}
+#termTipOverlay > div::before{
+  content:""; position:absolute; top:0; left:0; right:0; height:3px;
+  background:linear-gradient(90deg, transparent 0%, #0dc2b3 28%, #dead68 52%, #0dc2b3 76%, transparent 100%);
+  opacity:0.9; pointer-events:none;
+}
+
 /* 专题盘(穿壬)与副盘(移星换斗/向角度选局)及面板输入框一致性协调 */
 /* 穿壬九宫外层为 .cr-grid-wrap: 补主盘同款青金细铜框(不覆盖穿壬宫格自身背景, 保留可能的标记底色) */
 #panWrap .cr-grid-wrap table#pan{

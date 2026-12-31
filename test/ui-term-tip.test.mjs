@@ -85,6 +85,33 @@ test('showTermTip 与 install 事件委托: 弹窗内容、别名弹窗、缺失
   assert.equal(ov.style.display, 'none');
 });
 
+test('term-tip 返回键关闭栈: 单气泡不堆积, 叠在底层弹窗上时返回先关气泡再关底层', async () => {
+  const { closeTopDismissLayer } = await import('../qimen_app/js/ui/dismiss-stack.js');
+  while (closeTopDismissLayer()) { /* 清空测试前残留栈项 */ }
+
+  // 底层模拟宫详情弹窗入栈一项
+  let baseClosed = 0;
+  const popBase = (await import('../qimen_app/js/ui/dismiss-stack.js')).pushDismissLayer(() => { baseClosed++; }, () => baseClosed === 0);
+
+  const t = createTermTips({ getTable: mockGetTable });
+  // 连续打开两次术语词条: 栈内只保留一个术语气泡
+  t.showTermTip('十神', '正官');
+  t.showTermTip('神煞', '天乙贵人');
+  const ov = document.getElementById('termTipOverlay');
+  assert.equal(ov.style.display, 'flex');
+
+  // 第一次返回: 只关术语气泡, 底层弹窗未关
+  assert.equal(closeTopDismissLayer(), true, '返回栈优先消费关闭术语气泡');
+  assert.equal(ov.style.display, 'none');
+  assert.equal(baseClosed, 0, '术语气泡关闭时底层弹窗保持不动');
+
+  // 第二次返回: 关掉底层弹窗
+  assert.equal(closeTopDismissLayer(), true, '第二次返回才关闭底层弹窗');
+  assert.equal(baseClosed, 1);
+  assert.equal(closeTopDismissLayer(), false, '栈已空不重复触发');
+  popBase();
+});
+
 test('默认实例直接读取 ESM 数据表(不依赖 QM 挂载): 神煞吉凶与十神释义齐全', async () => {
   const mod = await import('../qimen_app/js/ui/term-tip.js');
   const coreMod = await import('../qimen_app/js/core/constants.js');
