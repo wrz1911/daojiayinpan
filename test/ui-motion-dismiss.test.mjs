@@ -74,6 +74,63 @@ test('motion: 无 startViewTransition 时同步执行; 有原生 API 时走回�
   }
 });
 
+test('motion: UA 纯函数与双端策略 — WebKitGTK/WKWebView 同步降级秒切, Chromium 走原生 View Transition', async () => {
+  const { withViewTransition, isChromiumUA, shouldUseNativeViewTransition } = await import('../qimen_app/js/ui/motion.js');
+  const UA_WKGTK = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15 Tauri';
+  const UA_WKWEBVIEW = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+  const UA_ANDROID_WV = 'Mozilla/5.0 (Linux; Android 15; Pixel 6 Build/AP3A.240905.015; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.219 Mobile Safari/537.36';
+  const UA_WIN_WEBVIEW2 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0';
+
+  assert.equal(isChromiumUA(UA_WKGTK), false);
+  assert.equal(isChromiumUA(UA_WKWEBVIEW), false);
+  assert.equal(isChromiumUA(UA_ANDROID_WV), true);
+  assert.equal(isChromiumUA(UA_WIN_WEBVIEW2), true);
+  assert.equal(isChromiumUA(''), true);
+  assert.equal(shouldUseNativeViewTransition(UA_WKGTK, false, true), false);
+  assert.equal(shouldUseNativeViewTransition(UA_ANDROID_WV, true, true), false, '减少动态效果时即便 Chromium 也降级');
+  assert.equal(shouldUseNativeViewTransition(UA_ANDROID_WV, false, false), false, '无原生 API 时降级');
+
+  // 在 WebKitGTK UA 下即便环境存在 startViewTransition 也不调用, 同步立即执行
+  const prevWin = globalThis.window, prevDoc = globalThis.document;
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const setNav = (v) => Object.defineProperty(globalThis, 'navigator', { configurable: true, writable: true, value: v });
+  let calledSVT = 0;
+  setNav({ userAgent: UA_WKGTK });
+  globalThis.window = { navigator: globalThis.navigator, matchMedia: () => ({ matches: false }) };
+  globalThis.document = { startViewTransition() { calledSVT++; return { finished: Promise.resolve() }; } };
+  try {
+    let syncRan = false;
+    const ret = withViewTransition(() => { syncRan = true; });
+    assert.equal(syncRan, true, 'WebKitGTK 下 updateFn 同步立即执行(切盘零延迟)');
+    assert.equal(calledSVT, 0, 'WebKitGTK 下绝不调用 startViewTransition');
+    assert.equal(ret, null);
+
+    // Android WebView UA 下走原生 startViewTransition
+    setNav({ userAgent: UA_ANDROID_WV });
+    globalThis.window = { navigator: globalThis.navigator, matchMedia: () => ({ matches: false }) };
+    globalThis.document = {
+      startViewTransition(cb) { calledSVT++; cb(); return { finished: Promise.resolve(), skipTransition() {} }; }
+    };
+    let androidRan = false;
+    const vtObj = withViewTransition(() => { androidRan = true; });
+    assert.equal(calledSVT, 1);
+    assert.equal(androidRan, true);
+    assert.ok(vtObj);
+
+    // prefers-reduced-motion 在 Android WebView UA 下也强制同步
+    calledSVT = 0;
+    globalThis.window = { navigator: { userAgent: UA_ANDROID_WV }, matchMedia: () => ({ matches: true }) };
+    let reducedRan = false;
+    withViewTransition(() => { reducedRan = true; });
+    assert.equal(reducedRan, true);
+    assert.equal(calledSVT, 0, 'reduced-motion 下不调用 startViewTransition');
+  } finally {
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+    if (prevNavDesc) Object.defineProperty(globalThis, 'navigator', prevNavDesc); else delete globalThis.navigator;
+  }
+});
+
 test('真实 bundle: __uiHandleBack 安装后按栈序关闭关于弹窗与历史抽屉, 空栈时不拦截返回', async () => {
   const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
   const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');

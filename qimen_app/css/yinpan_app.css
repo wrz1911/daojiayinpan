@@ -934,10 +934,10 @@ body{
 
 /* 3. 顶栏: 毛玻璃磨砂底 + 现代胶囊分段盘型切换(:has 选中态) */
 #topBar{
-  background:color-mix(in srgb, var(--c-bg) 78%, transparent);
-  backdrop-filter:blur(14px) saturate(1.4); -webkit-backdrop-filter:blur(14px) saturate(1.4);
-  border-bottom:1px solid color-mix(in srgb, var(--c-theme) 26%, transparent);
-  box-shadow:0 3px 16px rgba(0,0,0,0.07);
+  /* 纯不透明底: 滚动查看大运/历史时绝不让下方文字透上来; 省去滚动时的全屏 blur 合成开销 */
+  background:var(--c-bg);
+  border-bottom:1px solid color-mix(in srgb, var(--c-theme) 35%, rgba(222,173,104,0.45));
+  box-shadow:0 3px 16px rgba(10,130,120,0.10), 0 1px 0 rgba(222,173,104,0.28);
   padding:0 5px; gap:3px; justify-content:center;
 }
 #topBar label{
@@ -1106,28 +1106,64 @@ body{
 
 /* 10. 底栏毛玻璃与弹窗玻璃拟态 */
 #bottomBar{
-  background:color-mix(in srgb, var(--c-bg) 78%, transparent) !important;
-  backdrop-filter:blur(16px) saturate(1.5); -webkit-backdrop-filter:blur(16px) saturate(1.5);
-  border-top:1px solid color-mix(in srgb, var(--c-theme) 26%, rgba(222,173,104,0.35)) !important;
-  box-shadow:0 -6px 24px rgba(0,0,0,0.08);
+  background:var(--c-bg) !important;
+  border-top:1px solid color-mix(in srgb, var(--c-theme) 32%, rgba(222,173,104,0.45)) !important;
+  box-shadow:0 -6px 24px rgba(10,130,120,0.10);
 }
 #bottomBar #barHistoryBtn, #bottomBar #barSaveBtn, #bottomBar #barAboutBtn{ border-radius:8px; padding:4px 8px; transition:transform .15s ease, background .18s ease; }
 #bottomBar #barHistoryBtn:active, #bottomBar #barSaveBtn:active, #bottomBar #barAboutBtn:active{ transform:scale(0.94); }
-
-#aboutDlg, #jkHelpDlg, #xnHelpDlg, #xpOverlay, #xpJuSelect{
-  backdrop-filter:blur(7px) saturate(1.1); -webkit-backdrop-filter:blur(7px) saturate(1.1);
+@media (min-width:1100px){
+  /* 桌面宽屏: 顶栏/主盘/底栏三者统一 1200px 宽对齐(左列在 WebKitGTK 下默认即顶对齐, 不额外写 grid-row) */
+  #bottomBar{ max-width:1200px !important; }
 }
-#aboutDlg > div, #jkHelpDlg > div, #xnHelpDlg > div, #xpEditorCard{
+
+/* 弹窗玻璃拟态: 遮罩带青玉冷调柔雾(blur 背景虚化), 卡片半透磨砂透出光影; 压过 JS 内联 background */
+#aboutDlg, #jkHelpDlg, #xnHelpDlg, #xpOverlay, #xpJuSelect,
+body > div:has(div[id^="palace_tab_"][id$="_tabs"]){
+  background-color:rgba(7, 32, 38, 0.42) !important;
+  backdrop-filter:blur(9px) saturate(1.15); -webkit-backdrop-filter:blur(9px) saturate(1.15);
+}
+@media (prefers-color-scheme: dark){
+  #aboutDlg, #jkHelpDlg, #xnHelpDlg, #xpOverlay, #xpJuSelect,
+  body > div:has(div[id^="palace_tab_"][id$="_tabs"]){ background-color:rgba(3, 12, 22, 0.58) !important; }
+}
+/* 内容不滚动的卡片允许 overflow:hidden 裁切顶部光带 */
+#aboutDlg > div, #jkHelpDlg > div, #xnHelpDlg > div, #xpJuSelect > div{
   position:relative; overflow:hidden;
+  background:color-mix(in srgb, var(--c-bg) 88%, transparent) !important;
+  backdrop-filter:blur(22px) saturate(1.35); -webkit-backdrop-filter:blur(22px) saturate(1.35);
+  border-radius:16px !important;
   box-shadow:0 24px 64px rgba(0,0,0,0.24), 0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, transparent), 0 0 32px rgba(13,194,179,0.14) !important;
 }
-#aboutDlg > div::before, #jkHelpDlg > div::before, #xnHelpDlg > div::before, #xpEditorCard::before{
+/* 需要内部纵向滚动的卡片(#xpEditorCard 与宫详情卡)保持原 overflow-y:auto, 绝不写 overflow:hidden */
+#xpEditorCard, body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
+  position:relative;
+  background:color-mix(in srgb, var(--c-bg) 90%, transparent) !important;
+  backdrop-filter:blur(22px) saturate(1.35); -webkit-backdrop-filter:blur(22px) saturate(1.35);
+  border-radius:16px !important;
+  box-shadow:0 24px 64px rgba(0,0,0,0.24), 0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, transparent) !important;
+}
+#aboutDlg > div::before, #jkHelpDlg > div::before, #xnHelpDlg > div::before, #xpJuSelect > div::before,
+#xpEditorCard::before, body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div::before{
   content:""; position:absolute; top:0; left:0; right:0; height:3px;
   background:linear-gradient(90deg, transparent 0%, #0dc2b3 28%, #dead68 52%, #0dc2b3 76%, transparent 100%);
   opacity:0.9; pointer-events:none;
 }
-@keyframes ui-pop-fade{ from{ opacity:0; } to{ opacity:1; } }
-#aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div{ animation:ui-pop-fade 0.18s ease-out; }
+@keyframes ui-pop-fade{ from{ opacity:0; transform:translateY(10px) scale(0.965); } to{ opacity:1; transform:translateY(0) scale(1); } }
+#aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div,
+body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
+  animation:ui-pop-fade 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 底部抽屉(排盘历史): 保留原 transform 滑入滑出, 叠加玻璃质感与顶部青金光感 */
+#bottomSheet{
+  background:color-mix(in srgb, var(--c-bg) 94%, transparent) !important;
+  backdrop-filter:blur(20px) saturate(1.3); -webkit-backdrop-filter:blur(20px) saturate(1.3);
+  box-shadow:0 -14px 48px rgba(0,0,0,0.20), 0 -1px 0 rgba(13,194,179,0.45), 0 0 0 1px color-mix(in srgb, var(--c-theme) 22%, rgba(222,173,104,0.3));
+}
+#sheetOverlay{
+  backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+}
 
 /* 11. 减少动态效果无障碍降级 */
 @media (prefers-reduced-motion: reduce){
