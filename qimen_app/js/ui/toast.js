@@ -25,6 +25,7 @@ function ensureEl() {
   el.style.cssText = 'position:fixed;left:0;right:0;margin-inline:auto;width:max-content;max-width:88vw;box-sizing:border-box;' +
     'bottom:calc(var(--bottombar-h, 44px) + 14px);z-index:10050;pointer-events:none;display:none;' +
     'align-items:center;justify-content:center;padding:9px 18px;border-radius:999px;' +
+    'white-space:pre-line;line-height:1.45;' +
     'background:rgba(15, 56, 52, 0.93);color:#ffffff;font-size:13.5px;font-weight:500;letter-spacing:0.3px;' +
     'box-shadow:0 6px 24px rgba(10, 80, 74, 0.28), 0 0 0 1px rgba(222, 173, 104, 0.45);text-align:center;';
   document.body.appendChild(el);
@@ -42,6 +43,12 @@ export function showToast(message, duration = 1900) {
   const el = ensureEl();
   if (_hideTimer) { clearTimeout(_hideTimer); _hideTimer = null; }
   const mySeq = ++_seq;
+
+  const setTimer = (fn, delay) => {
+    const t = setTimeout(fn, delay);
+    if (t && typeof t.unref === 'function') t.unref();
+    return t;
+  };
 
   el.textContent = String(message == null ? '' : message);
   el.style.display = 'flex';
@@ -61,7 +68,7 @@ export function showToast(message, duration = 1900) {
         { duration: Math.min(220, dur), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
       );
       // 退场动画在停留结束时开始播放, 播完或兜底 timer 触发隐藏
-      _hideTimer = setTimeout(() => {
+        _hideTimer = setTimer(() => {
         if (mySeq !== _seq) return;
         _hideTimer = null;
         try {
@@ -71,10 +78,10 @@ export function showToast(message, duration = 1900) {
           );
           if (anim && anim.finished && typeof anim.finished.then === 'function') anim.finished.then(hide, hide);
         } catch { /* 退场动画失败不影响隐藏 */ }
-        _hideTimer = setTimeout(hide, 240);
+        _hideTimer = setTimer(hide, 240);
       }, ms);
       return;
     } catch { /* WAAPI 异常走下方同步计时隐藏 */ }
   }
-  _hideTimer = setTimeout(hide, ms);
+  _hideTimer = setTimer(hide, ms);
 }

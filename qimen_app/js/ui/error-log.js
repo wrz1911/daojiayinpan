@@ -6,6 +6,7 @@
  */
 
 const STORAGE_KEY = 'qimen_errlog';
+import { showToast } from './toast.js';
 let _errLog = [];
 try { _errLog = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) { _errLog = []; }
 
@@ -26,7 +27,7 @@ export function logErr(src, msg) {
           const txt = '【奇门排盘错误日志】\n' + _errLog.join('\n');
           if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt); }
           _errLog = []; localStorage.removeItem(STORAGE_KEY);
-          this.remove(); alert('错误日志已复制到剪贴板并清空, 请粘贴给开发者');
+          this.remove(); showToast('错误日志已复制到剪贴板并清空\n请粘贴给开发者', 2600);
         } catch (e2) {}
       });
       document.body.appendChild(bad);

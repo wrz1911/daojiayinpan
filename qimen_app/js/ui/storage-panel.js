@@ -412,7 +412,7 @@ async function _exportJSON() {
       if (!(await exists(dir))) await mkdir(dir, {recursive:true});
       let ts = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
       await writeTextFile(dir+'/qimen_'+ts+'.json', data);
-      alert('已导出到下载目录');
+      showToast('已导出到下载目录');
     } catch(e) { _downloadBlob(data); }
   } else {
     _downloadBlob(data);
@@ -455,7 +455,7 @@ async function _androidShare(data) {
     return;
   }
   await navigator.clipboard.writeText(data);
-  alert('已复制备份数据\n请粘贴到备忘录或文件中保存');
+  showToast('已复制备份数据\n请粘贴到备忘录或文件中保存', 2600);
 }
 
 
@@ -469,7 +469,7 @@ async function _doExport() {
       const {save} = window.__TAURI__.dialog;
       const {writeTextFile} = window.__TAURI__.fs;
       const fp = await save({defaultPath: fn, filters: [{name:'JSON',extensions:['json']}]});
-      if (fp) { await writeTextFile(fp, data); alert('已保存'); }
+      if (fp) { await writeTextFile(fp, data); showToast('已导出保存到文件'); }
     } catch(e) { alert('导出失败: '+e.message); }
     return;
   }
