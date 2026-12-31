@@ -342,7 +342,8 @@ public class MainActivity extends BridgeActivity {
         // 单独在 content 上监听系统栏真实高度, 换算为 CSS px 注入 <html> CSS 变量(比 env(safe-area-inset-bottom) 更可靠)
         ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
             Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            injectSafeAreaVars(sys.top, sys.bottom);
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+            injectSafeAreaVars(sys.top, sys.bottom, ime.bottom);
             return insets; // 继续透传给 WebView
         });
         ViewCompat.requestApplyInsets(decor);
@@ -361,18 +362,24 @@ public class MainActivity extends BridgeActivity {
         WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(decor);
         if (rootInsets == null) return;
         Insets sys = rootInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-        injectSafeAreaVars(sys.top, sys.bottom);
+        Insets ime = rootInsets.getInsets(WindowInsetsCompat.Type.ime());
+        injectSafeAreaVars(sys.top, sys.bottom, ime.bottom);
     }
 
-    private void injectSafeAreaVars(int topPx, int bottomPx) {
+    // 同时注入软键盘高度 --ime-height(全面屏 Insets 透传下 WebView innerHeight 不缩小, 前端靠它精确定位键盘顶缘)
+    // 并派发 qm-ime-change 事件供聚焦中的输入框在键盘弹出/收起时自动对齐到可视区。
+    private void injectSafeAreaVars(int topPx, int bottomPx, int imeBottomPx) {
         WebView wv = getBridge() != null ? getBridge().getWebView() : null;
         if (wv == null) return;
         float d = getResources().getDisplayMetrics().density;
         final int topCss = Math.round(topPx / d);
         final int botCss = Math.round(bottomPx / d);
+        final int imeCss = Math.round(imeBottomPx / d);
         wv.post(() -> wv.evaluateJavascript(
             "document.documentElement.style.setProperty('--native-safe-top','" + topCss + "px');" +
-            "document.documentElement.style.setProperty('--native-safe-bottom','" + botCss + "px');", null));
+            "document.documentElement.style.setProperty('--native-safe-bottom','" + botCss + "px');" +
+            "document.documentElement.style.setProperty('--ime-height','" + imeCss + "px');" +
+            "window.dispatchEvent(new Event('qm-ime-change'));", null));
     }
 
     @Override
@@ -439,7 +446,7 @@ public class NativeSharePlugin extends Plugin {
 }
 NSPEOF
 
-grep -q 'registerPlugin(NativeSharePlugin.class)' "$mainAct" && grep -q 'OnBackPressedCallback' "$mainAct" && grep -q 'import com.getcapacitor.PluginMethod;' "$nsp" \
+grep -q 'registerPlugin(NativeSharePlugin.class)' "$mainAct" && grep -q 'OnBackPressedCallback' "$mainAct" && grep -q 'WindowInsetsCompat.Type.ime()' "$mainAct" && grep -q 'import com.getcapacitor.PluginMethod;' "$nsp" \
   && grep -q 'ACTION_SEND' "$nsp" || Die 'MainActivity / NativeSharePlugin 写入回读校验失败'
 Ok 'MainActivity(Cap9 edge-to-edge + setTextZoom100) + NativeSharePlugin(Cap9 PluginMethod) 写入并核验通过'
 

@@ -115,5 +115,11 @@
 - **入库回归与对拍工具现状**：
   - `scripts/snapshot.js` + `docs/snapshots/pan-snapshots.json`：**入库的日常回归**（快照文件结构为 `{generated, count: 27, snaps: [...]}`，27 个盘面快照：时/刻盘×9 时间点含交节跨日跨年闰年、山向×8 度数、命理×1），只读比对命令是 `node scripts/snapshot.js`（需 devDependency `jsdom`）。
     - ⚠️ **`node scripts/snapshot.js gen` 会覆盖重写入库快照文件**，只在确认算法/历法改动符合预期时才允许执行；日常回归跑无参模式（默认 `check`），切勿拿 `gen` 把回归红灯直接改成绿灯。
+  - **Android 模拟器与 WebView CDP 无头调试（已实测打通，绝不碰手机）**：
+    - 启动模拟器后台无窗口模式：`$ANDROID_HOME/emulator/emulator -avd qimen35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048`（`nohup` 脱离终端，约 22s 冷启动完成，Android 15 API 35 自带 WebView Chromium 124）；
+    - **所有 ADB 命令强制带 `-s emulator-5554`**（本机常连着用户手机无线 ADB `192.168.1.4:5555`，绝不向手机执行 install/uninstall/input/screencap，绝不碰正式包 `com.qimen.yinpan`）；打 debug 测试包临时把 `build.gradle` `applicationId` 与 `strings.xml` 改为 `com.qimen.yinpan.modtest` / 「星枢测试版」并用 `trap` 恢复原文件，debug 签名无需 keystore；
+    - 交互与截图：`adb -s emulator-5554 shell input tap/swipe/keyevent`（注意 Android 数字键码 `KEYCODE_1=8` 起顺推，`5` 是 12，与 Linux 键码不同）、`exec-out screencap -p` 或 `screencap` 后 pull；
+    - **WebView CDP 精准调试**：debug 包自带 `webContentsDebuggingEnabled`，执行 `adb -s emulator-5554 forward tcp:9222 localabstract:$(adb -s emulator-5554 shell cat /proc/net/unix | grep -o 'webview_devtools_remote_[0-9]*' | head -1)`，Node 26 原生 `fetch('http://127.0.0.1:9222/json/list')` 取 `webSocketDebuggerUrl`，原生 `new WebSocket(...)` 直接发 `Runtime.evaluate`（读 DOM 几何/状态/错误日志）、`Input.dispatchTouchEvent`（真实触控聚焦弹软键盘）与 `Input.insertText`——比手算像素坐标可靠得多；
+    - 软键盘机制：全面屏 Insets 透传下软键盘弹出 `innerHeight` 不变，原生 `MainActivity` 模板注入 `--ime-height`（键盘 CSS px 高）供前端计算真实键盘顶缘。
   - `scripts/parity/`（**已入库**，含 `run-all.js`、`run-parity.js`、`test-changsheng.js` 与 `ours-core.js`；其中本项目 ours 侧由 `ours-core.js` 直接动态 `import` `core/` ESM 引擎并预初始化，不再用 `vm` 加载旧根目录脚本）与 `docs/parity/`（对拍报告、十二长生规格与 JSON）：用于对第三方实现的字段级对拍。**运行时依赖外部环境变量指向第三方脚本/CLI**（`QIMEN_THIRD_YINPAN_JS`、`QIMEN_THIRD_CLI_BIN`、`QIMEN_THIRD_SHANXIANG_JS`、`QIMEN_THIRD_LIUREN_JS`、`QIMEN_THIRD_CHUANREN_JS`、`QIMEN_THIRD_MINGLI_JS`）；未设置这些路径时脚本会明确报「未设置 …」退出。本机当前未配置这些第三方文件，故日常无外部基准回归用 `snapshot.js`。
   - 本地临时验证脚本：沿用 `scripts/verify_*.js` / `scripts/verify_*.py` 命名会被 `.gitignore` 忽略，**不入库、不进 CI**；注意仓库当前**不含**任何 `verify_*.js`（旧文档提到的 `verify_rebind_behavior.js` 已不存在）。

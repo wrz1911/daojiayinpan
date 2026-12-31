@@ -164,6 +164,44 @@ function playJkCellSelectGlow(cell) {
   } catch { /* 动效不可用不影响选宫 */ }
 }
 
+let _jkImeListenerBound = false;
+let _jkPadSaved = null; // 键盘弹出期间临时给 <html> 加底部 padding 前的原值(用于恢复, 非样式缓存)
+function _jkGetImeH() {
+  try { return Math.max(0, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ime-height')) || 0); } catch { return 0; }
+}
+function _jkRestoreImeSpace() {
+  if (_jkPadSaved === null) return;
+  const html = document.documentElement;
+  if (html) html.style.paddingBottom = _jkPadSaved;
+  _jkPadSaved = null;
+}
+// 计算有效可视下沿并仅在输入框+结果区被遮挡(屏幕底缘或软键盘顶缘)时上滚到可视区上方:
+// 全面屏 Insets 透传时 innerHeight/visualViewport 不缩小, 故用原生注入的 --ime-height 得到真实键盘顶缘;
+// 同时若输入框已贴近文档末尾(scrollY 到底滚不动), 临时给 <html> 补等于键盘高的 padding-bottom 撑开滚动余量, 键盘收起/失焦即还原。
+function _jkAlignNumAboveKeyboard() {
+  const box = document.getElementById('jkAdvNum');
+  if (!box || typeof box.getBoundingClientRect !== 'function') return;
+  const vv = window.visualViewport;
+  const viewH = (vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 0;
+  if (viewH <= 0) return;
+  const imeH = _jkGetImeH();
+  const html = document.documentElement;
+  if (imeH > 0 && html) {
+    if (_jkPadSaved === null) _jkPadSaved = html.style.paddingBottom || '';
+    const wantPad = Math.round(imeH + 24) + 'px';
+    if (html.style.paddingBottom !== wantPad) html.style.paddingBottom = wantPad;
+  } else if (imeH === 0) {
+    _jkRestoreImeSpace();
+  }
+  const visibleBottom = Math.max(120, viewH - imeH);
+  const r = box.getBoundingClientRect();
+  if (r.height > 0 && r.bottom > visibleBottom - 12) {
+    const targetTop = Math.max(56, Math.round((imeH > 0 ? visibleBottom : viewH) * 0.36));
+    const deltaY = r.top - targetTop;
+    if (Math.abs(deltaY) > 2) window.scrollBy({ top: deltaY, left: 0, behavior: scrollBehavior() });
+  }
+}
+
 /* 金口诀面板统一事件委托(绑定在常驻容器 #jinkoujueDIV 上一次, 替代原内联 onclick/onchange/oninput) */
 function _bindJinKouDelegate(div) {
   if (!div || div._jkDelegated) return;
@@ -190,6 +228,26 @@ function _bindJinKouDelegate(div) {
   div.addEventListener('input', (e) => {
     if (e.target && e.target.id === 'jkNumInp') _jkSetNum(e.target.value);
   });
+  // 手机报数体验(Android 模拟器实测痛点): 点击报数框弹出数字软键盘后, WebView 未自动把底部输入框与起法结果滚出键盘上方,
+  // 客户必须收起键盘才能看到输入的数和起课结果。聚焦后延迟 320ms 等软键盘动画与可视区收缩稳定, 仅在下沿被遮挡时上滚。
+  div.addEventListener('focusin', (e) => {
+    if (!e.target || e.target.id !== 'jkNumInp') return;
+    scheduleGentleScroll(_jkAlignNumAboveKeyboard, 320, 'jk-num-focus');
+  });
+  div.addEventListener('focusout', (e) => {
+    if (e.target && e.target.id === 'jkNumInp') setTimeout(_jkRestoreImeSpace, 180);
+  });
+  if (!_jkImeListenerBound) {
+    _jkImeListenerBound = true;
+    window.addEventListener('qm-ime-change', () => {
+      const act = document.activeElement;
+      if (act && act.id === 'jkNumInp') {
+        scheduleGentleScroll(_jkAlignNumAboveKeyboard, 60, 'jk-ime-align');
+      } else if (_jkGetImeH() === 0) {
+        setTimeout(_jkRestoreImeSpace, 200);
+      }
+    }, { passive: true });
+  }
 }
 
 /* 下方信息区：四大空亡 / 人煞 贵煞 将煞 地煞 / 五动 三动 */
