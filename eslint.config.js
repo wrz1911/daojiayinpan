@@ -91,6 +91,8 @@ module.exports = [
       'qimen_app/js/qimen_bundle.min.js',
       'qimen_app/js/tyme4j-browser.js',
       'qimen_app/js/gong_detail_data.js',
+      'qimen_app/js/qimen_constants.js',
+      'qimen_app/js/qimen_engine_min.js',
       'web/**',
       'www/**',
       'android/**',

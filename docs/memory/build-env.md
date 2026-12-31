@@ -110,7 +110,7 @@
 
 ## 新代码语法规约与测试/对拍工具约定
 
-- **JS**：现行配置仍为 `es2020`（改造时按 AGENTS 铁律二统一切到 esbuild `target=esnext` 与 ESLint `ecmaVersion: 'latest'`），重构后新写代码直接用现代 ES 能力（见铁律二）。`||` → `??` 注意只兜 null/undefined（`NaN` 不被 `??` 接住）；领域纯函数内禁用隐式 `new Date()`。改完必须 eslint 0 errors + 快照回归。
+- **JS**：现行配置仍为 `es2020`（改造时按 AGENTS 铁律二统一切到 esbuild `target=esnext` 与 ESLint `ecmaVersion: 'latest'`），重构后新写代码直接用现代 ES 能力（见铁律二）。`||` → `??` 注意只兜 null/undefined（`NaN` 不被 `??` 接住）；领域纯函数内禁用隐式 `new Date()`。改完必须 eslint **0 errors / 0 warnings**（`npm run lint` 带 `--no-warn-ignored`）+ 快照回归。
 - **CSS**：可用 `aspect-ratio`（带 `@supports` 回退）/grid/变量/calc/clamp；新增规则优先 `:where()` 包裹降低特异性，少添 `!important`；弹窗类 `max-height` 用 `var(--vh88/--vh85/--vh70)` 变量；`:has()`/nesting 基线允许但存量不改。
 - **入库回归与对拍工具现状**：
   - `scripts/snapshot.js` + `docs/snapshots/pan-snapshots.json`：**入库的日常回归**（快照文件结构为 `{generated, count: 27, snaps: [...]}`，27 个盘面快照：时/刻盘×9 时间点含交节跨日跨年闰年、山向×8 度数、命理×1），只读比对命令是 `node scripts/snapshot.js`（需 devDependency `jsdom`）。

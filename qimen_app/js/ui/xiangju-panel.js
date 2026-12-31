@@ -36,7 +36,7 @@ function _toggleXiangJu(noScroll){
   // 山向排盘计算已下沉到 engine(window.shanxiangChart), 此处只做 UI 渲染
   let items = shanxiangChart(sxDeg, sxYear);
   for (const it of items) {
-    let { sxName, degStart, degEnd, sxShiZhuParts, sxHq, juLabel, xunShouGZ, kongWangStr, maStr, maPosId, zhiFu, zhiShi, palsT, kongGongsT, _exp } = it;
+    let { sxName, degStart, degEnd, sxShiZhuParts, sxHq, juLabel, xunShouGZ, kongWangStr, maStr, maPosId, zhiFu, zhiShi, palsT, kongGongsT } = it;
     recalcPalaceMarks(palsT);
 
     let agFn= g => {let a=palsT['gong'+g];return a&&a.anGan?anGanColor(a.anGan,g):'';};

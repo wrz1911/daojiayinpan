@@ -44,7 +44,7 @@ export function qimenChart(opts) {
   const st = tyme.SolarTime.fromYmdHms(calYear, calMonth, calDay, calHour, mi, 0);
   const sch = st.getSixtyCycleHour();
   const yGz = sch.getYear(), mGz = sch.getMonth(), dGz = sch.getDay(), hGz = sch.getSixtyCycle();
-  const yI = yGz.getIndex(), mI = mGz.getIndex(), dI = dGz.getIndex(), hI = hGz.getIndex();
+  const yI = yGz.getIndex(), hI = hGz.getIndex();
   const hG = hGz.getHeavenStem().getIndex(), hZ = hGz.getEarthBranch().getIndex();
   const lh = st.getLunarHour(), ld = lh.getLunarDay(), lm = ld.getLunarMonth();
   const lY = lm.getLunarYear().getYear();

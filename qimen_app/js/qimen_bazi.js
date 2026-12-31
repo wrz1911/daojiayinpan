@@ -5,7 +5,6 @@ import { termSpan as _termSpan } from './ui/term-tip.js';
 import { QM } from './core/constants.js';
 
 const GAN = '甲乙丙丁戊己庚辛壬癸'.split('');
-const ZHI = '子丑寅卯辰巳午未申酉戌亥'.split('');
 const WX_VAR = { mu: 'var(--wx-mu)', huo: 'var(--wx-huo)', tu: 'var(--wx-tu)', jin: 'var(--wx-jin)', shui: 'var(--wx-shui)' };
 function wxColorOf(ch) {
   const of = QM.WX_OF || {};

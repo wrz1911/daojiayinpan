@@ -34,7 +34,7 @@ import { baziMainRows, baziJiaoYunBlock } from './qimen_bazi.js';
 import { baziChart as _baziChart, baziLiuYue as _baziLiuYue, baziLiuRi as _baziLiuRi, baziLiuShi as _baziLiuShi } from './core/bazi-engine.js';
 import { baziYunShenSha as _baziYunShenSha } from './core/bazi-shensha.js';
 import { tyme as _tyme } from './core/calendar.js';
-import { clearWaipan, tianmenDihu, showState, showYixing } from './ui/outer-ring.js';
+import { clearWaipan, tianmenDihu, showState } from './ui/outer-ring.js';
 import { getSessionTime as _st } from './ui/session-time.js';
 
 let _mlDayIdx = null, _mlLnDelegated = false;
@@ -100,7 +100,7 @@ function mingliYun(n, data) {
   function shaCalc(gz, lnGz) {
     if (!full || !full.pillars || !gz) return { yun: [], ln: [] };
     try { return _baziYunShenSha(full.pillars, data.gender, gz, lnGz); }
-    catch (e) { return { yun: [], ln: [] }; }
+    catch { return { yun: [], ln: [] }; }
   }
   function gzOfYun(k) {
     /* 大运序列以 baziChart 为准(其 dayun[0] 是月柱段、1..9 是各步大运,

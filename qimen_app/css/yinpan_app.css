@@ -952,6 +952,7 @@ body{ padding-top: var(--topbar-h) !important; }
   gap:3px; justify-content:center;
 }
 #topBar label{
+  touch-action:manipulation;
   position:relative; height:25px; padding:0 9px; border-radius:999px;
   font-size:12.5px; font-weight:500; letter-spacing:0.3px;
   color:var(--c-text);
@@ -1552,6 +1553,7 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   filter:none !important;
 }
 .pan-step-group #preBtn, .pan-step-group #nextBtn{
+  touch-action:manipulation;
   float:none !important;
   margin:0 !important;
   flex:1 1 0;

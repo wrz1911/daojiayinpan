@@ -22,7 +22,7 @@
     "cap:sync": "npx cap sync",
     "cap:open": "npx cap open android",
     "test": "node scripts/bundle.mjs && node scripts/snapshot.js && node scripts/core-baseline.js && node --test test/*.test.mjs && npm run lint",
-    "lint": "eslint qimen_app/js/*.js qimen_app/js/core/*.js qimen_app/js/ui/*.js qimen_app/js/ui/**/*.js"
+    "lint": "eslint --no-warn-ignored qimen_app/js/*.js qimen_app/js/core/*.js qimen_app/js/ui/*.js qimen_app/js/ui/**/*.js"
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.1",

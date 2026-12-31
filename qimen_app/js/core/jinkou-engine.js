@@ -239,7 +239,6 @@ function jinkoujueDun(opt) {
   const ch = jinkoujueChart(opt);
   if (!ch) return null;
   const cur = ch.cur;
-  const dGanIdx = QM.GAN.indexOf(ch.siZhu[2].charAt(0));            // 日干
   const gGan = cur.guiGanZhi.charAt(0), jGan = cur.jiangGanZhi.charAt(0);
   const he = g => QM.GAN[JK_GAN_HE[QM.GAN.indexOf(g)]];
   const one = (gi, target) => { const r = _jkDunLocate(QM.GAN.indexOf(gi), target);
@@ -328,7 +327,6 @@ function jinkoujueLiuQin(opt, qinKey) {
   if (!ch) return null;
   const cur = ch.cur;
   const myIdx = (ch.yongwei === 2) ? QM.ZHI.indexOf(cur.guiGanZhi[1]) : cur.jiangZhiIdx;
-  const myIdxGan = (ch.yongwei === 2) ? QM.GAN.indexOf(cur.guiGanZhi[0]) : QM.GAN.indexOf(cur.jiangGanZhi[0]);
   const myWx = JK_ZHI_WX[myIdx];
   const q = JK_LIUQIN[qinKey]; if (!q) return null;
   const rel = q.rel;
@@ -427,7 +425,6 @@ function jinkoujueChart(opt) {
     const gsZ = ((grZ + dir * gsIdx) % 12 + 12) % 12;                // 贵神所乘之支(神在地盘上的落点)
     const rgIdx = (JK_DUN[dG % 5] + df) % 10;                         // 人元
     const jsGan = QM.GAN[_jkDun(dG, jsZ)];
-    const gsGan = QM.GAN[_jkDun(dG, gsZ)];
     const rgGan = QM.GAN[rgIdx];
     // 逐宫算用位 —— 每一宫是独立一课, 用爻不能沿用中宫那一课的
     const k4h = [0, G2Z_[QM.GAN.indexOf(rgGan)], JK_GR_ZHI[gsIdx], jsZ, df];
@@ -454,7 +451,6 @@ function jinkoujueChart(opt) {
   const kz4 = [0, G2Z[QM.GAN.indexOf(cur.renYuan)], QM.ZHI.indexOf(cur.guiGanZhi[1]), cur.jiangZhiIdx, cur.difenIdx];
 
   // ── 旺衰: 课内定(四位五行的计数 → 旺的五行 → 依相生序 旺相休囚死) ──
-  const WXN = { 水:1, 木:2, 火:3, 土:4, 金:5 };
   // 旺衰只看四位: 人元【天干】、贵神【地支】、将神【地支】、地分。
   // 将干与神干不参与(它们是外象, 不是课的实体)。
   const kzx = [0,
@@ -503,10 +499,9 @@ function jinkoujueChart(opt) {
 
   // ── 信息栏所需: 农历、节气时刻、四柱旬空 ──
   const lh = st.getLunarHour(), ld = lh.getLunarDay(), lm = ld.getLunarMonth();
-  const lY = lm.getLunarYear().getYear(), lMr = lm.getMonthWithLeap();
+  const lMr = lm.getMonthWithLeap();
   const lunarStr = (lMr < 0 ? '闰' : '') + QM.MNM[Math.abs(lMr) % 12] + QM.DNM[ld.getDay()] + '日';
   const pad2 = n => (n < 10 ? '0' : '') + n;
-  const fmtTime = o => o.getYear() + '.' + pad2(o.getMonth()) + '.' + pad2(o.getDay()) + ' ' + pad2(o.getHour()) + ':' + pad2(o.getMinute());
   const curTerm = st.getTerm();
   // 节气串(名称 + 月.日 时:分), 写法照主盘 543 行的 tyme4j 用法
   const nextTerm = curTerm.next(1);

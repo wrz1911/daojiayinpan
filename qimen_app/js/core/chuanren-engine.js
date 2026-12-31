@@ -20,9 +20,8 @@ export function chuanRenChart(opts) {
   let st=tyme.SolarTime.fromYmdHms(yr,mo,dy,hr,mi,0);
   let sch=st.getSixtyCycleHour();
   let yGz=sch.getYear(),mGz=sch.getMonth(),dGz=sch.getDay(),hGz=sch.getSixtyCycle();
-  let yI=yGz.getIndex(),mI=mGz.getIndex(),dI=dGz.getIndex(),hI=hGz.getIndex();
+  let yI=yGz.getIndex(),hI=hGz.getIndex();
   let riGan=dGz.getHeavenStem(),riZhi=dGz.getEarthBranch();
-  let riG=riGan.getIndex(),riZ=riZhi.getIndex();
   let shiZhi=hGz.getEarthBranch(),shiZ=shiZhi.getIndex();
   let lh=st.getLunarHour(),ld=lh.getLunarDay();
   let solarDay=tyme.SolarDay.fromYmd(yr,mo,dy);

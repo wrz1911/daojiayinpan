@@ -166,14 +166,13 @@ function renderChuanRen(data,containerId) {
         // 四课(时/运/命/末)
         // 三传表格: 天干/地支/时运命(时支/月将/年命)
         let scLabels=['','初传','中传','末传','四课'];
-        let scExtra=['','','时','运','命'];
         let scExtraVal=['','','','',''];
         scExtraVal[3]=d.shiZhiName; // i=3 时支
         scExtraVal[2]=d.yueJiang.zhi; // i=2 月将
         scExtraVal[1]=d.opts.nianMing||'子'; // i=1 年命
         qimenGridHTML+='<div class="cr-sanchuan"><table class="cr-sc-tbl">';
         for(let i=4;i>=1;i--){
-          let lb=scLabels[i]||'', ex=scExtra[i]||'', exv=scExtraVal[i]||'';
+          let lb=scLabels[i]||'', exv=scExtraVal[i]||'';
           // 三传/四课三列同样按五行着色: 天干列在"四课"行落的是地支, 统一走
           // wxSpanX 的单字表, 干支都能取到色, 不必按列区分干支
           qimenGridHTML+='<tr><td class="cr-sc-lb">'+lb+'</td><td class="cr-sc-tg">'+wxSpanX(d.tgsz[i])+'</td><td class="cr-sc-dz">'+wxSpanX(d.dzsz[i])+'</td><td class="cr-sc-ex">'+wxSpanX(exv)+'</td></tr>';
@@ -322,7 +321,7 @@ function renderChuanRenInputs(d) {
   h+='</tr><tr>';
   h+='<td style="font-size:13px;color:var(--c-text-2);text-align:right;padding-right:4px">年命</td>';
   h+='<td><select id="crNianMing" class="sel-date" style="width:100%">';
-  Z12.forEach((z, i) => {h+='<option value="'+z+'"'+(z===selNM?' selected':'')+'>'+z+'</option>';});
+  Z12.forEach((z) => {h+='<option value="'+z+'"'+(z===selNM?' selected':'')+'>'+z+'</option>';});
   h+='</select></td>';
   h+='<td style="font-size:13px;color:var(--c-text-2);text-align:right;padding-right:4px">性别</td>';
   h+='<td><select id="crGender" class="sel-date" style="width:100%"><option value="男"'+(selGD==='男'?' selected':'')+'>男</option><option value="女"'+(selGD==='女'?' selected':'')+'>女</option></select></td>';

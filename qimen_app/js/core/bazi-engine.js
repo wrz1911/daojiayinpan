@@ -5,7 +5,7 @@
  *         curYun 所需当前年改为显式参数 opts.nowYear(领域内部零 new Date() 读时钟)。
  */
 import { tyme } from './calendar.js';
-import { GAN, ZHI } from './constants.js';
+import { ZHI } from './constants.js';
 import { shenShaOf, SHISHEN_ABBR } from './bazi-shensha.js';
 
 const ZODIAC = '鼠牛虎兔龙蛇马羊猴鸡狗猪'.split('');
@@ -156,14 +156,6 @@ const WX_KE = { '木': '土', '土': '水', '水': '火', '火': '金', '金': '
       });
     }
     return out;
-  }
-
-  /* 十神简称 → 全名：盘面显示用简称（印/劫/杀），点释义要用全名做键 */
-  function tenFull(short) {
-    if (!short) return short;
-    if (SHISHEN_ABBR[short] !== undefined) return short;          // 本身已是全名
-    for (let full in SHISHEN_ABBR) { if (SHISHEN_ABBR[full] === short) return full; }
-    return short;
   }
 
   /* 纳音用字统一: tyme 作"霹雳火/砂中金", 本盘按通行写法作"霹雷火/沙中金" */
