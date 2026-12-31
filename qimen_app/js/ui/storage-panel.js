@@ -11,7 +11,7 @@
 import { logErr } from './error-log.js';
 import { escHtml } from './format-util.js';
 import { pushDismissLayer } from './dismiss-stack.js';
-import { playSoftFadeIn } from './motion.js';
+import { playSoftFadeIn, playTextFadeIn, prefersReducedMotion } from './motion.js';
 import { showToast } from './toast.js';
 import { lightTap } from './haptics.js';
 import { sanitizeImportedRecords } from './import-guard.js';
@@ -19,6 +19,7 @@ import { sanitizeImportedRecords } from './import-guard.js';
 // 历史抽屉内的筛选标签状态(仅影响抽屉显示, 与「当前盘保存 mode」完全隔离):
 // 原实现直接改写宿主 _saveMode, 导致在抽屉点「全部/刻盘」筛选后保存记录 mode 被污染为空或错值、回放切错盘型。
 let _historyFilter = '';
+let _sheetHeightAnim = null;   // 筛选切换抽屉高度伸缩动画句柄(重切时取消上一次未完成动画)
 
 export const STORAGE_KEY = 'qimen_saved';
 const STORAGE_FILE = 'backups.json';
@@ -247,21 +248,23 @@ function _renderHistorySheet(isRefresh = false) {
     let saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     let modeLabels = {shi:'时盘', ke:'刻盘', xin:'心盘', shanxiang:'山向', chuanren:'穿壬', mingli:'命理'};
     let filtered = _historyFilter ? saved.filter(r => r.mode === _historyFilter) : saved;
-    let h = '<div style="padding:16px 16px 0">' +
+    let headHtml = '<div style="padding:16px 16px 0">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
-      '<span style="font-weight:bold;font-size:16px">排盘历史 <span style="font-size:11px;color:var(--c-text-4)">('+filtered.length+'条'+(filtered.length!==saved.length?'/共'+saved.length+'条':'')+')</span></span>' +
+      '<span style="font-weight:bold;font-size:16px">排盘历史 <span id="sheetCountLabel" style="font-size:11px;color:var(--c-text-4)">('+filtered.length+'条'+(filtered.length!==saved.length?'/共'+saved.length+'条':'')+')</span></span>' +
       '<span style="display:flex;gap:10px;align-items:center">' +
       '<span id="sheetExport" style="cursor:pointer;color:var(--c-theme);font-size:12px">导出</span>' +
       '<span id="sheetImport" style="cursor:pointer;color:var(--c-theme);font-size:12px">导入</span>' +
       '<span id="sheetCloseX2" style="cursor:pointer;font-size:20px;color:var(--c-text-4)">&times;</span>' +
       '</span></div>';
-    h += '<div id="sheetFilters" style="padding:6px 0;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--c-gray-bg);margin-bottom:4px">';
+    headHtml += '<div id="sheetFilters" style="padding:6px 0;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--c-gray-bg);margin-bottom:4px">';
     let allModes = [{k:'',v:'全部'},{k:'shi',v:'时盘'},{k:'ke',v:'刻盘'},{k:'xin',v:'心盘'},{k:'shanxiang',v:'山向'},{k:'chuanren',v:'穿壬'},{k:'mingli',v:'命理'}];
     allModes.forEach(m => {
       let isActive = _historyFilter === m.k;
-      h += '<span class="sheetFilterBtn" data-mode="'+m.k+'" style="cursor:pointer;padding:2px 8px;border-radius:10px;font-size:12px;'+(isActive?'background:var(--c-btn-bg);color:var(--c-btn-fg)':'background:var(--c-bg);color:var(--c-text-2)')+'">'+m.v+'</span>';
+      headHtml += '<span class="sheetFilterBtn" data-mode="'+m.k+'" style="cursor:pointer;padding:2px 8px;border-radius:10px;font-size:12px;'+(isActive?'background-color:var(--c-btn-bg);color:var(--c-btn-fg)':'background-color:var(--c-bg);color:var(--c-text-2)')+'">'+m.v+'</span>';
     });
-    h += '</div></div>';
+    headHtml += '</div></div>';
+    // 下方列表/空状态独立包裹: 筛选切换时只更新主体, 复用标题与胶囊节点让 CSS 颜色过渡生效
+    let bodyHtml = '';
     if (!filtered.length) {
       // 精致玉青空状态: 区分「从未保存过记录」与「当前筛选分类下无记录」, 给新手明确指引; 主文案保留「暂无记录」
       const isAllEmpty = saved.length === 0;
@@ -272,33 +275,59 @@ function _renderHistorySheet(isRefresh = false) {
         '<circle cx="24" cy="24" r="10" fill="rgba(13,194,179,0.12)" stroke="#0db5a6" stroke-width="1.3"/>' +
         '<path d="M24 14 A10 10 0 0 1 24 34 A5 5 0 0 1 24 24 A5 5 0 0 0 24 14 Z" fill="#0db5a6" opacity="0.85"/>' +
         '<circle cx="24" cy="19" r="1.8" fill="#0db5a6"/><circle cx="24" cy="29" r="1.8" fill="#f6f3ec"/></svg>';
-      h += '<div class="sheet-empty" style="padding:24px 18px 28px;text-align:center">' + svg +
+      bodyHtml += '<div class="sheet-empty" style="padding:24px 18px 28px;text-align:center">' + svg +
         '<div style="font-size:14px;font-weight:600;color:var(--c-text-2);margin-bottom:6px">暂无记录</div>' +
         '<div style="font-size:12px;color:var(--c-text-4);line-height:1.6">' + tip + '</div></div>';
     } else {
-      h += '<div style="padding:2px 16px 0;font-size:11px;color:var(--c-text-5);text-align:center">点击记录加载排盘</div>';
-      h += '<div id="sheetHistoryList" style="padding:0 16px">';
+      bodyHtml += '<div style="padding:2px 16px 0;font-size:11px;color:var(--c-text-5);text-align:center">点击记录加载排盘</div>';
+      bodyHtml += '<div id="sheetHistoryList" style="padding:0 16px">';
       filtered.forEach((r) => {
         let origIdx = saved.indexOf(r);
         let modeLabel = modeLabels[r.mode] || r.mode || '时盘';
         let d = r.date ? new Date(r.date) : null;
         let dStr = d ? (d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')) : '';
-        h += '<div style="padding:10px 0;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--c-border);font-size:14px">' +
+        bodyHtml += '<div style="padding:10px 0;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--c-border);font-size:14px">' +
           '<span style="font-size:10px;color:#fff;background:var(--c-theme);padding:1px 5px;border-radius:3px;flex-shrink:0">'+modeLabel+'</span>' +
           '<span class="sheetLoadBtn" data-idx="'+origIdx+'" style="flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(r.title)+'</span>' +
           '<span style="font-size:10px;color:var(--c-text-5);flex-shrink:0">'+dStr+'</span>' +
           '<span class="sheetDelBtn" data-idx="'+origIdx+'" style="color:var(--c-text-6);cursor:pointer;font-size:18px;flex-shrink:0;min-width:26px;text-align:center;padding:4px;box-sizing:border-box" title="删除">&times;</span></div>';
       });
 
-      h += '</div>';
+      bodyHtml += '</div>';
     }
+    let h = headHtml + '<div id="sheetHistoryBody">' + bodyHtml + '</div>';
     // 抽屉已打开时的筛选/删除刷新: 原地更新内容与重绑按钮, 抽屉保持原位不重新滑出、遮罩不闪 0->1、返回栈项不重建
     if (isRefresh) {
       const opened = document.getElementById('bottomSheet');
       if (opened && opened.style.display === 'block') {
-        opened.innerHTML = h;
-        bindHistorySheetEvents();
-        playSoftFadeIn(document.getElementById('sheetHistoryList') || opened, 6, 180);
+        const countEl = document.getElementById('sheetCountLabel');
+        const bodyEl = document.getElementById('sheetHistoryBody');
+        if (countEl && bodyEl) {
+          // 原地局部刷新: 复用标题与筛选胶囊节点(使 CSS 颜色过渡平滑生效, 不再瞬跳变色), 只换下方列表主体
+          const oldH = opened.getBoundingClientRect().height;
+          countEl.textContent = '(' + filtered.length + '条' + (filtered.length !== saved.length ? '/共' + saved.length + '条' : '') + ')';
+          opened.querySelectorAll('#sheetFilters .sheetFilterBtn').forEach(fb => {
+            const on = (fb.getAttribute('data-mode') || '') === _historyFilter;
+            fb.style.backgroundColor = on ? 'var(--c-btn-bg)' : 'var(--c-bg)';
+            fb.style.color = on ? 'var(--c-btn-fg)' : 'var(--c-text-2)';
+          });
+          bodyEl.innerHTML = bodyHtml;
+          bindHistorySheetEvents();
+          // 纯透明度淡入(无位移) + 抽屉高度平滑伸缩(防时盘多条与刻盘空状态切换时抽屉顶边瞬间塌缩/暴涨乱跳)
+          playTextFadeIn(bodyEl, 170);
+          const newH = opened.getBoundingClientRect().height;
+          if (oldH > 0 && newH > 0 && Math.abs(newH - oldH) > 4 && !prefersReducedMotion() && typeof opened.animate === 'function') {
+            try {
+              if (_sheetHeightAnim) { try { _sheetHeightAnim.cancel(); } catch {} }
+              // 不带 fill:forwards: 播完自动释放回 CSS auto 高度, 不锁死后续内容变化
+              _sheetHeightAnim = opened.animate([{ height: oldH + 'px' }, { height: newH + 'px' }], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+            } catch { _sheetHeightAnim = null; }
+          }
+        } else {
+          opened.innerHTML = h;
+          bindHistorySheetEvents();
+          playSoftFadeIn(document.getElementById('sheetHistoryList') || opened, 6, 180);
+        }
         return;
       }
     }

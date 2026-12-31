@@ -386,3 +386,66 @@ test('关闭底部保存抽屉时聚焦的输入框会被主动 blur(配合键�
   assert.equal(w.localStorage.getItem('qimen_errlog'), null, '零内部错误');
 });
 
+test('历史筛选切换丝滑过渡: 复用胶囊节点更新高亮颜色(触发 CSS 颜色过渡), 抽屉高度变化平滑伸缩且不留内联锁高', async (t) => {
+  const html = fs.readFileSync(path.join(ROOT, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  t.after(() => { try { w.localStorage.removeItem('qimen_errlog'); w.localStorage.removeItem('qimen_saved'); } catch {} try { w.close(); } catch {} });
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.scrollTo = () => {};
+  w.alert = () => {};
+  const anims = [];
+  w.HTMLElement.prototype.animate = function (kf, opts) { anims.push({ el: this, kf, opts }); return { cancel() {}, finished: Promise.resolve() }; };
+  w.eval(bundle);
+  await sleep(180);
+  w.localStorage.setItem('qimen_saved', JSON.stringify([
+    { title: '时盘1', mode: 'shi', time: '2025-01-01 10:00', params: { panType: 1 }, html: '<div>1</div>' },
+    { title: '时盘2', mode: 'shi', time: '2025-01-02 10:00', params: { panType: 1 }, html: '<div>2</div>' },
+  ]));
+
+  w.document.getElementById('barHistoryBtn').click();
+  await sleep(360);
+  w.document.querySelector('#sheetFilters [data-mode=""]').click();
+  await sleep(20);
+  anims.length = 0;
+
+  const keBtn = w.document.querySelector('#sheetFilters [data-mode="ke"]');
+  const allBtn = w.document.querySelector('#sheetFilters [data-mode=""]');
+  const sheet = w.document.getElementById('bottomSheet');
+  // 模拟时盘(全部)高度 420px, 切刻盘(0 条空状态)高度 230px -> 应触发 420->230 高度平滑过渡而非瞬间跳高
+  let curH = 420;
+  sheet.getBoundingClientRect = () => ({ top: 0, height: curH, width: 380, left: 0, right: 380, bottom: curH });
+  anims.length = 0;
+  keBtn.click();
+  // 切换后模拟浏览器重排得到新高度 230 (同步 innerHTML 已完成, 此处手动校验逻辑)
+  curH = 230;
+
+  assert.equal(w.document.querySelector('#sheetFilters [data-mode="ke"]'), keBtn, '筛选胶囊节点复用未被销毁重建, CSS 颜色过渡可生效');
+  assert.equal(w.document.querySelector('#sheetFilters [data-mode=""]').style.backgroundColor, 'var(--c-bg)', '「全部」胶囊高亮已撤去');
+  assert.equal(keBtn.style.backgroundColor, 'var(--c-btn-bg)', '「刻盘」胶囊高亮已切到深玉青');
+  assert.equal(w.document.getElementById('sheetCountLabel').textContent, '(0条/共2条)', '标题计数原地更新为刻盘 0 条');
+  assert.ok(w.document.querySelector('.sheet-empty'), '刻盘主体切换为空状态提示');
+
+  // 高度差>4px 时验证高度伸缩动画已触发(真实高度差场景: 重新触发一次已知高度差)
+  curH = 420;
+  anims.length = 0;
+  // 再切回「全部」(此时模拟渲染后高度从 420 变为 380)
+  const origGet = sheet.getBoundingClientRect;
+  let phase = 0;
+  sheet.getBoundingClientRect = () => { phase++; return { top: 0, height: phase === 1 ? 420 : 380, width: 380 }; };
+  allBtn.click();
+  sheet.getBoundingClientRect = origGet;
+  const heightAnims = anims.filter(a => a.el === sheet && a.kf && a.kf[0] && a.kf[0].height);
+  assert.equal(heightAnims.length, 1, '抽屉高度变化(420->380)触发了一次高度伸缩动画');
+  assert.equal(heightAnims[0].kf[0].height, '420px');
+  assert.equal(heightAnims[0].kf[1].height, '380px');
+  assert.notEqual(heightAnims[0].opts.fill, 'forwards', '高度动画不带 fill:forwards 不锁死后续高度');
+  assert.equal(sheet.style.height, '', '抽屉内联 style.height 未被写死');
+  assert.equal(w.localStorage.getItem('qimen_errlog'), null, '全程零内部错误');
+});
+
