@@ -933,6 +933,7 @@ body{
 }
 
 /* 3. 顶栏: 毛玻璃磨砂底 + 现代胶囊分段盘型切换(:has 选中态) */
+#mainDIV{ position:relative; z-index:1; }
 #topBar{
   /* 纯不透明底: 滚动查看大运/历史时绝不让下方文字透上来; 省去滚动时的全屏 blur 合成开销 */
   background:var(--c-bg);
@@ -960,86 +961,103 @@ body{
   #topBar label{ padding:0 7px; font-size:12px; }
 }
 
-/* 4. 时间选择卡与下拉框: 白玉磨砂玉牌 */
-.form-card{
-  background:color-mix(in srgb, var(--c-bg) 78%, transparent) !important;
-  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-  border:1px solid color-mix(in srgb, var(--c-theme) 26%, rgba(222,173,104,0.45)) !important;
-  border-radius:13px;
-  margin:7px 6px 9px;
-  padding:5px 6px !important;
-  box-shadow:0 5px 18px rgba(10,130,120,0.10), inset 0 1px 0 rgba(255,255,255,0.5);
+/* 4. 单栏一体玉牌容器: 时间选择/表头/九宫暗干/按钮收进同一温润玉牌, 共享同一玉底与左右对齐内边距 */
+@media (max-width:1099px){
+  body #mainDIV{
+    margin:8px 6px 12px;
+    padding:2px 8px 10px !important;
+    background:var(--c-bg);
+    border-radius:14px;
+    box-shadow:0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, rgba(222,173,104,0.36)), 0 6px 24px rgba(10,130,120,0.10);
+  }
+  /* 时间选择器去独立卡片框, 化作玉牌抬头区, 底部一条细格线与表头自然相连 */
+  .form-card{
+    background:transparent !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+    border:none !important; border-bottom:1px solid color-mix(in srgb, var(--c-theme) 16%, var(--c-border)) !important;
+    border-radius:0 !important; box-shadow:none !important;
+    margin:0 !important; padding:6px 0 8px !important;
+  }
+  #panWrap > #panHead{
+    margin:0 0 8px !important; background:transparent !important;
+    border-radius:0 !important; box-shadow:none !important; overflow:visible !important;
+  }
+}
+/* 窄屏暗干与宫内字分层(纯 padding 不动列宽与 waipan 位置, 不改颜色值) */
+@media (max-width:600px){
+  body{ padding-bottom:62px !important; }
+  #panWrap #content td.yinGan{ font-size:12.5px !important; }
+  #panWrap #content #yinGan4, #panWrap #content #yinGan3, #panWrap #content #yinGan8{ padding-right:4.5px !important; }
+  #panWrap #content #yinGan2, #panWrap #content #yinGan7, #panWrap #content #yinGan6{ padding-left:4.5px !important; }
 }
 #selGroup select, #timeRow select, select.sel-date{
-  border:1px solid color-mix(in srgb, var(--c-theme) 30%, var(--c-border));
+  border:1px solid color-mix(in srgb, var(--c-theme) 28%, var(--c-border));
   border-radius:7px; padding:2px 4px;
-  background:color-mix(in srgb, var(--c-bg) 90%, var(--c-theme-bg));
+  background:color-mix(in srgb, var(--c-bg) 96%, var(--c-theme-bg));
   transition:border-color .18s ease, box-shadow .2s ease;
 }
 #selGroup select:focus, #timeRow select:focus, select.sel-date:focus{
   border-color:var(--c-theme);
-  box-shadow:0 0 0 3px color-mix(in srgb, var(--c-theme) 22%, transparent);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--c-theme) 18%, transparent);
 }
 
-/* 5. 表头玉牌: 圆角玉白半透底 + 细金外框(双 id 选择器压过原 #panHead td 白底) */
-#panHead{
-  border-radius:12px;
-  overflow:hidden;
-  box-shadow:0 0 0 1px color-mix(in srgb, var(--c-theme) 30%, rgba(222,173,104,0.45)),
-             0 0 0 3.5px color-mix(in srgb, var(--c-bg) 65%, transparent),
-             0 8px 24px rgba(10,130,120,0.14);
-  margin-bottom:7px;
+/* 5. 表头: 与主玉牌同底融为一体的细格分区(标签行淡玉色带, 数据行净玉底, 五行/金色字不变) */
+@media (min-width:1100px){
+  #panHead{
+    border-radius:10px; overflow:hidden; margin-bottom:8px;
+    box-shadow:0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, rgba(222,173,104,0.36));
+  }
 }
-#panHead #headTable{ box-shadow:none; background:transparent; }
+#panHead #headTable{ box-shadow:none !important; background:transparent !important; border:none !important; }
 #panHead #headTable td{
-  background:color-mix(in srgb, var(--c-bg) 84%, transparent);
-  border-color:color-mix(in srgb, var(--c-theme) 14%, rgba(222,173,104,0.28));
+  background:transparent !important;
+  border-color:color-mix(in srgb, var(--c-theme) 15%, rgba(210,196,168,0.6)) !important;
 }
-#panHead #headTable tr:first-child td{ background:color-mix(in srgb, var(--c-theme) 10%, var(--c-bg)); }
-#panHead #headTable td.sizhu{ background:color-mix(in srgb, var(--c-bg) 88%, transparent); text-shadow:0 1px 0 rgba(255,255,255,0.5); }
+#panHead #headTable tr#tdTitle td, #panHead #headTable td.sizhuTitle{
+  background:color-mix(in srgb, var(--c-theme) 6%, var(--c-bg)) !important;
+}
 #panHead #itemTitle{ color:#0b9e90 !important; font-weight:700; }
 @media (prefers-color-scheme: dark){
-  #panHead{ box-shadow:0 0 0 1px rgba(23,201,184,0.32), 0 8px 24px rgba(0,0,0,0.4); }
-  #panHead #headTable td{ background:color-mix(in srgb, var(--c-bg) 86%, transparent); border-color:rgba(255,255,255,0.08); }
+  #panHead #headTable td{ border-color:rgba(255,255,255,0.07) !important; }
+  #panHead #headTable tr#tdTitle td, #panHead #headTable td.sizhuTitle{
+    background:color-mix(in srgb, var(--c-theme) 9%, var(--c-bg)) !important;
+  }
   #panHead #itemTitle{ color:#2ad8c6 !important; }
 }
 
-/* 6. 主盘九宫: 工整直角「青金铜框」与太极星核中宫(文字五行/四害色完全不动) */
-#panWrap > #content{ padding:0 !important; background:transparent !important; box-shadow:none !important; border-radius:0 !important; }
+/* 6. 主盘九宫与暗干外圈一体化: 外框画在包含暗干的整张总表上(与上方表头同宽左右对齐), 内部纯净玉底去灰脏 */
+/* border/margin 全部清零: 原 CSS 给 #content 自带 1px 灰边和 margin-top:-1px, 不清会多出一个大灰框套九宫 */
+#panWrap > #content{ padding:0 !important; margin-top:0 !important; border:none !important; background:transparent !important; box-shadow:none !important; border-radius:0 !important; }
+/* 框线直接画在 #pan 自身 border 上: 外扩 box-shadow 会被后绘制的左右暗干白底 TD 盖住右边和下边 */
 #panWrap > #content table#pan{
-  border-radius:0 !important;
-  outline:none !important;
-  box-shadow:
-    0 0 0 1.5px color-mix(in srgb, var(--c-theme) 78%, #0a9c8e),
-    0 0 0 3.5px color-mix(in srgb, var(--c-bg) 94%, transparent),
-    0 0 0 5px rgba(222, 173, 104, 0.85),
-    0 0 0 6.2px color-mix(in srgb, var(--c-theme) 32%, transparent),
-    0 12px 30px rgba(10,130,120,0.20) !important;
+  border-radius:0 !important; outline:none !important;
+  border:2px solid color-mix(in srgb, var(--c-theme) 68%, rgba(222,173,104,0.85)) !important;
+  box-shadow:0 0 0 1px rgba(222,173,104,0.45), 0 4px 14px rgba(10,130,120,0.10) !important;
 }
 #panWrap > #content table#pan td[id^="gong"]{
-  border-color:color-mix(in srgb, var(--c-theme) 20%, rgba(210,195,165,0.8));
+  border-color:color-mix(in srgb, var(--c-theme) 16%, rgba(205,190,160,0.7));
   background-image:none !important;
-  background-color:color-mix(in srgb, var(--c-bg) 88%, transparent);
+  background-color:var(--c-bg);
 }
 @media (prefers-color-scheme: dark){
   #panWrap > #content table#pan{
-    box-shadow:
-      0 0 0 1.5px rgba(23,201,184,0.85),
-      0 0 0 3.5px rgba(18,26,40,0.95),
-      0 0 0 5px rgba(222,173,104,0.62),
-      0 0 0 6.2px rgba(23,201,184,0.25),
-      0 12px 34px rgba(0,0,0,0.45) !important;
+    border-color:rgba(23,201,184,0.72) !important;
+    box-shadow:0 0 0 1px rgba(222,173,104,0.35), 0 4px 16px rgba(0,0,0,0.35) !important;
   }
-  #panWrap > #content table#pan td[id^="gong"]{ background-color:color-mix(in srgb, var(--c-bg) 85%, transparent); }
+  #panWrap > #content table#pan td[id^="gong"]{
+    border-color:rgba(23,201,184,0.16);
+    background-color:var(--c-bg);
+  }
 }
 
-/* 中宫太极星核(无 id 中宫 TD, 伪元素 SVG 旋转, 不占 DOM 结构) */
+/* 中宫太极星核(中宫底色与八宫同玉底不打白补丁, 青金太极与呼吸法阵环居中呈现) */
 @keyframes qm-taiji-spin{ from{ transform:rotate(0deg); } to{ transform:rotate(360deg); } }
 @keyframes qm-taiji-spin-rev{ from{ transform:rotate(0deg); } to{ transform:rotate(-360deg); } }
+@keyframes qm-halo-breathe{ 0%, 100%{ opacity:0.52; } 50%{ opacity:0.92; } }
 #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2){
   position:relative;
-  border:1px dashed rgba(222,173,104,0.65) !important;
-  background-color:color-mix(in srgb, var(--c-theme) 8%, var(--c-bg)) !important;
+  border:1px dashed rgba(222,173,104,0.5) !important;
+  background-color:var(--c-bg) !important;
+  background-image:radial-gradient(circle, rgba(222,173,104,0.20) 0%, rgba(13,194,179,0.12) 42%, transparent 72%) !important;
 }
 #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::after{
   content:"";
@@ -1058,9 +1076,8 @@ body{
   animation:qm-taiji-spin-rev 20s linear infinite, qm-halo-breathe 5s ease-in-out infinite;
   opacity:0.78; pointer-events:none;
 }
-@keyframes qm-halo-breathe{ 0%, 100%{ opacity:0.52; } 50%{ opacity:0.92; } }
 
-/* 选中盘型胶囊: 每 4.2s 缓慢扫过一次青金微光泽(纯 transform 合成动画, 只在 Chromium/WAAPI 高效执行) */
+/* 选中盘型胶囊: 每 4.2s 缓慢扫过一次青金微光泽(纯 transform 合成动画) */
 #topBar label:has(input[type=radio]:checked){ overflow:hidden; }
 #topBar label:has(input[type=radio]:checked)::after{
   content:""; position:absolute; top:-40%; bottom:-40%; left:-60%; width:45%;
@@ -1074,49 +1091,41 @@ body{
   86%, 100%{ transform:skewX(-22deg) translateX(420%); }
 }
 
-/* 窄屏(手机/小窗): 外圈暗干与宫内天盘干/九星分层辨识 —— 字号微缩一档 + padding 让出呼吸间距
-   (纯 padding 不碰 margin 与表格列宽, waipan 天门地户格不移位; 不碰任何五行/四害颜色值) */
-@media (max-width:600px){
-  #panWrap #content td.yinGan{ font-size:12.5px !important; }
-  #panWrap #content #yinGan4, #panWrap #content #yinGan3, #panWrap #content #yinGan8{ padding-right:4.5px !important; }
-  #panWrap #content #yinGan2, #panWrap #content #yinGan7, #panWrap #content #yinGan6{ padding-left:4.5px !important; }
-  /* 较矮手机视口(如 400x801)首屏体验: 收紧纯装饰边距让三排按钮尽量一屏露出; body 底部预留 62px(底栏 45px + 17px 净空), 保证滚到底不被底栏贴住 */
-  body{ padding-bottom:62px !important; }
-  .form-card{ margin:4px 5px 4px !important; padding:4px 5px !important; }
-  #panWrap > #panHead{ margin-bottom:2px; }
-  #Tip{ margin:6px auto !important; line-height:18px !important; padding:4px 12px; }
-}
-
-/* 7. 颜色说明胶囊 #Tip */
+/* 7. 颜色说明 #Tip: 去掉突兀白胶囊, 化作盘下安静的小字注脚(术数词自身语义色保留) */
 #Tip{
-  display:table; margin:10px auto 10px; padding:5px 14px;
-  border-radius:999px; line-height:20px;
-  background:color-mix(in srgb, var(--c-bg) 84%, transparent);
-  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
-  border:1px solid color-mix(in srgb, var(--c-theme) 26%, rgba(222,173,104,0.4));
-  box-shadow:0 3px 12px rgba(10,130,120,0.12), inset 0 1px 0 rgba(255,255,255,0.5);
+  display:block; width:100%; box-sizing:border-box;
+  margin:8px auto 6px !important; padding:2px 0 !important;
+  background:transparent !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+  border:none !important; border-radius:0 !important; box-shadow:none !important;
+  font-size:11.5px !important; line-height:18px !important; letter-spacing:0.3px;
+  color:var(--c-text-3) !important; text-align:center !important;
 }
 
-/* 8. 三排按钮: 青玉微渐变 + 弹性按压; 开启态主题发光(第三排五行字色不被覆盖) */
+/* 8. 三排按钮: 去塑料内高光的温润青玉细边按钮 + @property 渐变平滑过渡(第三排五行字色原样保留) */
+@property --qm-btn-top { syntax:'<color>'; inherits:false; initial-value:#ffffff; }
+@property --qm-btn-bot { syntax:'<color>'; inherits:false; initial-value:#f0fdfa; }
 #btnTable1 .btn, #btnTable2 .btn, #btnTable3 .btn{
-  border-radius:8px;
-  background:linear-gradient(180deg, color-mix(in srgb, var(--c-bg) 88%, var(--c-theme-bg)) 0%, color-mix(in srgb, var(--c-theme-bg) 45%, var(--c-bg)) 100%);
-  border:1px solid color-mix(in srgb, var(--c-theme) 24%, var(--c-border));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,0.6), 0 2px 5px rgba(0,0,0,0.06);
-  transition:transform .16s cubic-bezier(0.22,1,0.36,1), box-shadow .2s ease, background .2s ease;
+  --qm-btn-top: var(--c-bg);
+  --qm-btn-bot: color-mix(in srgb, var(--c-theme-bg) 72%, var(--c-bg));
+  border-radius:7px;
+  background:linear-gradient(180deg, var(--qm-btn-top) 0%, var(--qm-btn-bot) 100%);
+  border:1px solid color-mix(in srgb, var(--c-theme) 18%, var(--c-border));
+  box-shadow:none;
+  transition:transform .16s cubic-bezier(0.22,1,0.36,1), box-shadow .22s ease, border-color .2s ease, --qm-btn-top .24s ease, --qm-btn-bot .24s ease;
 }
-#btnTable1 .btn:active, #btnTable2 .btn:active, #btnTable3 .btn:active{ transform:translateY(1px) scale(0.975); filter:brightness(0.98); }
+#btnTable1 .btn:active, #btnTable2 .btn:active, #btnTable3 .btn:active{ transform:translateY(1px) scale(0.975); filter:brightness(0.985); }
 #btnTable1 .btn.on, #btnTable2 .btn.on, #btnTable3 .btn.on,
 #btnTable3 #btnDiShen.on, #btnTable3 #btnRenShen.on, #btnTable3 #btnXuanNv.on{
-  box-shadow:inset 0 0 0 1.6px var(--c-theme), 0 0 14px rgba(13,194,179,0.32);
-  background:color-mix(in srgb, var(--c-theme) 18%, var(--c-bg));
+  --qm-btn-top: color-mix(in srgb, var(--c-theme) 20%, var(--c-bg));
+  --qm-btn-bot: color-mix(in srgb, var(--c-theme) 11%, var(--c-bg));
+  box-shadow:inset 0 0 0 1.2px color-mix(in srgb, var(--c-theme) 72%, transparent), 0 0 10px rgba(13,194,179,0.18);
   font-weight:600;
 }
 @media (prefers-color-scheme: dark){
   #btnTable1 .btn, #btnTable2 .btn, #btnTable3 .btn{
-    background:linear-gradient(180deg, rgba(23,201,184,0.10) 0%, rgba(23,201,184,0.04) 100%);
-    border-color:rgba(23,201,184,0.20);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 5px rgba(0,0,0,0.25);
+    --qm-btn-top: rgba(23,201,184,0.10);
+    --qm-btn-bot: rgba(23,201,184,0.05);
+    border-color:rgba(23,201,184,0.18);
   }
 }
 #preBtn, #nextBtn{ padding:2px 5px; border-radius:6px; transition:background .18s ease, color .18s ease; }
