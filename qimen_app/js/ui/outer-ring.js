@@ -304,7 +304,7 @@ function _measureStemCharRects(hostEl, wantCount) {
         r.setStart(node, i);
         r.setEnd(node, i + 1);
         const b = r.getBoundingClientRect();
-        if (b && b.width > 0) rects.push({ left: b.left, top: b.top, width: b.width });
+        if (b && b.width > 0) rects.push({ left: b.left, top: b.top, bottom: b.bottom, width: b.width });
       }
     }
   }
@@ -313,7 +313,7 @@ function _measureStemCharRects(hostEl, wantCount) {
     const hr = hostEl.getBoundingClientRect();
     const w = hr.width > 0 ? (hr.width / Math.max(1, wantCount)) : 15;
     const baseLeft = hr.width > 0 ? hr.left : (hr.left || 0);
-    for (let k = 0; k < wantCount; k++) rects.push({ left: baseLeft + k * w, top: hr.top || 0, width: w });
+    for (let k = 0; k < wantCount; k++) rects.push({ left: baseLeft + k * w, top: hr.top || 0, bottom: (hr.top || 0) + (hr.height || 20), width: w });
   }
   return rects;
 }
@@ -466,16 +466,10 @@ function _renderAllCsRuby() {
    引干本是各宫飞布的天干, 自有四害(盘内 anGanColor 已排)与长生 —— 按它所在宫 g 的定支(_palaceBranch)查每个引干天干
    的长生并取标准一字简写, 用独立页面级浮层 #ygCsLayer 悬在引干字正上方(像拼音, 不动 yinGan 的 DOM 内部结构与四害 span)。 */
 const YIN_CS_GONGS = [1, 2, 3, 4, 6, 7, 8, 9];
-let _yg1PadSaved = null; // 底部引干为腾注音空间临时加大的 paddingTop 原值(关闭时还原)
 
 function _clearYgCsRuby() {
   const layer = document.getElementById('ygCsLayer');
   if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
-  if (_yg1PadSaved !== null) {
-    const y1 = document.getElementById('yinGan1');
-    if (y1) y1.style.paddingTop = _yg1PadSaved;
-    _yg1PadSaved = null;
-  }
 }
 
 function _renderYgCsRuby() {
@@ -484,24 +478,6 @@ function _renderYgCsRuby() {
   if (!pals) { _clearYgCsRuby(); return; }
   const sx = window.pageXOffset || (document.documentElement && document.documentElement.scrollLeft) || 0;
   const sy = window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0;
-
-  // 底部引干 yinGan1 头顶紧贴宫格底框线: 开启长生时先恢复原 padding 再按需临时下移, 让注音干净落在字正上方且不压宫框线
-  const y1 = document.getElementById('yinGan1');
-  if (y1) {
-    if (_yg1PadSaved === null) _yg1PadSaved = y1.style.paddingTop || '';
-    y1.style.paddingTop = _yg1PadSaved;
-    const r1 = _measureStemCharRects(y1, 1)[0];
-    const panEl = document.getElementById('pan');
-    const panB = panEl ? panEl.getBoundingClientRect().bottom : 0;
-    if (panB > 0) {
-      const noteTop = r1.top - 9; // 注音行盒顶(与宫内同一偏移)
-      const minTop = panB + 3;    // 注音行盒顶距宫格底框线至少 3px 净距
-      if (noteTop < minTop) {
-        const curPad = parseFloat(y1.style.paddingTop) || 0;
-        y1.style.paddingTop = (curPad + Math.ceil(minTop - noteTop) + 1) + 'px';
-      }
-    }
-  }
 
   let layer = document.getElementById('ygCsLayer');
   if (!layer) {
@@ -520,15 +496,17 @@ function _renderYgCsRuby() {
     const branch = _palaceBranch(g, pals);
     const rects = _measureStemCharRects(el, chars.length);
     const n = Math.min(chars.length, rects.length);
-    const cxs = [], tops = [];
+    const cxs = [], anchorPts = [];
     for (let k = 0; k < n; k++) {
       const note = _changshengOneAt(chars[k], branch);
       if (!note) continue;
       cxs.push(rects[k].left + rects[k].width * 0.5 + sx);
-      tops.push(rects[k].top + sy);
+      // 坎卦(g=1)底部引干头顶紧贴宫格底框线: 长生注音排在引干字下方, 使点亮/关闭长生时引干原位不动不被往下挤;
+      // 其余引干排在引干字正上方(头顶拼音式)
+      anchorPts.push(g === 1 ? (rects[k].bottom + sy + 1.2) : (rects[k].top + sy - 9));
     }
     if (!cxs.length) continue;
-    const anchorX = cxs[0], anchorY = tops[0] - 9;
+    const anchorX = cxs[0], anchorY = anchorPts[0];
     let spans = '';
     for (let k = 0; k < cxs.length; k++) {
       const note = _changshengOneAt(chars[k], branch);

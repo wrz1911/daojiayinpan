@@ -195,6 +195,15 @@ test('长生状态一字注音: 每干一字悬浮字正中央上方, 双干/寄
   // 离9 yinGan9 = '己', 地支午(6) -> expectedOne(己, 6)
   assert.deepEqual(textCols(w.document.getElementById('stateYg9')), [expectedOne('己', 6)], '顶部引干己按离9午支算长生一字');
   assert.equal(w.document.getElementById('stateYg4').style.fontSize, '8.5px', '引干注音与宫内注音同字号 8.5px');
+  // 用户要求: 坎卦引干长生排在干的下方, 点击长生开关时引干不被动态往下挤(paddingTop 与位置纹丝不动)
+  const y1El = w.document.getElementById('yinGan1');
+  const origY1Rect = y1El.getBoundingClientRect;
+  y1El.getBoundingClientRect = () => ({ left: 200, top: 500, right: 228, bottom: 520, width: 28, height: 20 });
+  outer.resetOuterStates();
+  outer.showState();
+  assert.ok(Math.abs(parseFloat(w.document.getElementById('stateYg1').style.top) - 521.2) < 0.8, '坎1引干注音行盒精确排在引干字底下方(字底520, 实测注音top=' + w.document.getElementById('stateYg1').style.top + ')');
+  assert.equal(y1El.style.paddingTop, '2px', '坎1引干 yinGan1 保持原有 paddingTop(2px) 不变, 不被长生开关往下挤');
+  y1El.getBoundingClientRect = origY1Rect;
 
   // 关闭长生后引干注音浮层移除
   outer.showState();
