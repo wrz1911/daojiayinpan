@@ -908,11 +908,13 @@ body.mode-mingli #mainDIV{ overflow: visible }
 ::view-transition-old(pan-type-pill){ animation:150ms ease-out both ui-vt-out; mix-blend-mode:normal; }
 ::view-transition-new(pan-type-pill){ animation:180ms ease-in both ui-vt-in; mix-blend-mode:normal; }
 
-/* 太极恒驻中宫: 时/刻/心盘切盘时把主盘中宫太极提取为独立过渡组(精确锁定唯一 <td> 不重名),
-   周围八宫随 root 平滑更替时中宫太极原地稳坐不散, 呈现「太极居中不动、八宫飞布流转」的道家意象 */
-body.mode-shi #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2),
-body.mode-ke #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2),
-body.mode-xin #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2){
+/* 太极恒驻中宫: 仅时/刻/心三者互切时把主盘中宫太极提取为独立过渡组(精确锁定唯一 <td> 不重名),
+   周围八宫随 root 平滑更替时中宫太极原地稳坐不散, 呈现「太极居中不动、八宫飞布流转」的道家意象;
+   切往或切出山向/穿壬/命理时由 JS 临时挂 body.taiji-hold-off 禁用太极恒驻 —— 那些盘型信息区多把盘面挤偏,
+   若共用 taiji-core 会让旧太极与偏移中宫 td 配对并因 animation:none 在半空悬停常显, 故随整屏 root 正常过渡 */
+body:not(.taiji-hold-off).mode-shi #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2),
+body:not(.taiji-hold-off).mode-ke #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2),
+body:not(.taiji-hold-off).mode-xin #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2){
   view-transition-name:taiji-core;
 }
 ::view-transition-group(taiji-core){ animation-duration:240ms; animation-timing-function:cubic-bezier(0.22, 1, 0.36, 1); }

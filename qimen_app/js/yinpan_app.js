@@ -61,17 +61,19 @@ let Y=now.getFullYear(), M=now.getMonth()+1, D=now.getDate(), hr=now.getHours(),
 selY.value = Y; selM.value = M; selD.value = D; selH.value = hr; selI.value = mn;
 
 // 排盘类型: 1=时盘 2=刻盘 3=心盘 4=山向 5=穿壬 6=命理
-let panType = 1;
-let _saveMode = 'shi';
+let panType = 1, _saveMode = 'shi', _taijiHoldSeq = 0;
 
 // 共享常量 QM 直接从 ./core/constants.js 导入(不再经 window 桥接)
-const ZHI2G = QM.ZHI2G_OBJ;   // 地支→宫位(对象版)
-const MA_POS = QM.MP;         // 马星位置
+const ZHI2G = QM.ZHI2G_OBJ, MA_POS = QM.MP;   // 地支→宫位(对象版)与马星位置
 
 setPanType(1);
 // 绑定模式切换和日期选择器: 用程序化事件确保Tauri兼容
 document.querySelectorAll('input[name="panType"]').forEach(r => {
-  r.onclick = function() { const t = parseInt(this.value, 10); withViewTransition(() => { setPanType(t); doPan(); }); };
+  r.onclick = function() {
+    const t = parseInt(this.value, 10), off = !([1, 2, 3].includes(t) && [1, 2, 3].includes(panType)), seq = ++_taijiHoldSeq, restore = () => { if (_taijiHoldSeq === seq) document.body.classList.remove('taiji-hold-off'); };
+    if (off) document.body.classList.add('taiji-hold-off'); const vt = withViewTransition(() => { setPanType(t); doPan(); }); // off=非时/刻/心互切禁用太极恒驻
+    if (off) { if (vt && vt.ready) vt.ready.then(restore, restore); else restore(); } // vt.ready(快照捕获完成)后恢复, 序列号防连切竞态
+  };
 });
 // 换日期/时辰接入 View Transition(Chromium 原生快照过渡; WebKitGTK/jsdom 由 withViewTransition 自动同步降级)
 // 注: adjDays 放外层同步先跑, 确保月份切换时日下拉选项立即合法, 再包过渡排盘
