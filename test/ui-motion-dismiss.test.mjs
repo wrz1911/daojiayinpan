@@ -225,3 +225,45 @@ test('真实 bundle: 换时辰/换日期下拉 onchange 在 jsdom(非 Chromium U
   assert.equal(w.localStorage.getItem('qimen_errlog'), null, '换时辰过程零未捕获错误');
   w.close();
 });
+
+test('motion: playDialogExit 无 animate 同步移除、WAAPI 完成后移除、重复调用幂等与超时兜底', async () => {
+  const { playDialogExit } = await import('../qimen_app/js/ui/motion.js');
+  // 1. 无 animate(jsdom 默认) -> 同步移除
+  let syncCount = 0;
+  const fakeSync = { isConnected: true };
+  const r1 = playDialogExit(fakeSync, () => { syncCount++; });
+  assert.equal(r1, false);
+  assert.equal(syncCount, 1, '无 animate 环境同步立即移除');
+
+  // 2. 有 animate 且非 reduced-motion -> 退场期间未移除, finished 后移除一次且防穿透
+  const prevWin = globalThis.window;
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  try {
+    let resolveFin;
+    const finished = new Promise((res) => { resolveFin = res; });
+    let animCount = 0;
+    const child = { animate() { animCount++; return { finished }; } };
+    const el = { isConnected: true, style: {}, firstElementChild: child, animate() { animCount++; return { finished }; } };
+    let outCount = 0;
+    const r2 = playDialogExit(el, () => { outCount++; }, 150);
+    assert.equal(r2, true);
+    assert.equal(el.style.pointerEvents, 'none', '退场期间禁用指针事件防误触下层');
+    assert.equal(outCount, 0, '动画未完成前 DOM 未移除');
+    // 重复调用幂等
+    playDialogExit(el, () => { outCount += 100; }, 150);
+    resolveFin();
+    await sleep(10);
+    assert.equal(outCount, 1, '退场完成后只移除一次, 重复调用不重复触发');
+    assert.ok(animCount >= 2, '遮罩淡出与卡片回缩动画均已播放');
+
+    // 3. finished 永不 resolve 时超时硬兜底保证移除
+    const stuck = { isConnected: true, style: {}, firstElementChild: null, animate() { return { finished: new Promise(() => {}) }; } };
+    let stuckCount = 0;
+    playDialogExit(stuck, () => { stuckCount++; }, 20);
+    assert.equal(stuckCount, 0);
+    await sleep(130);
+    assert.equal(stuckCount, 1, 'Promise 挂起时 setTimeout 硬兜底移除防隐形遮罩残留');
+  } finally {
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+  }
+});

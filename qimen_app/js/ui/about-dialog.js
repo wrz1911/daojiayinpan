@@ -1,6 +1,7 @@
 /** 关于弹窗 —— UI 层 ESM 模块(由 yinpan_app.js 迁出, 第 23 轮) */
 import { logErr } from './error-log.js';
 import { pushDismissLayer } from './dismiss-stack.js';
+import { playDialogExit } from './motion.js';
 
 // === 关于弹窗 ===
 const APP_VERSION = '1.6.0';
@@ -31,7 +32,7 @@ export function showAbout() {
     let popLayer = null;
     const closeDlg = () => {
       if (popLayer) { popLayer(); popLayer = null; }
-      if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+      playDialogExit(dlg, () => { if (dlg.parentNode) dlg.parentNode.removeChild(dlg); });
     };
     popLayer = pushDismissLayer(closeDlg, () => !!dlg.parentNode);
     dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });

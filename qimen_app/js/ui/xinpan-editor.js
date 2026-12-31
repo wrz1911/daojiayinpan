@@ -6,6 +6,7 @@
  */
 import { xpBuildFw } from '../core/xinpan-engine.js';
 import { pushDismissLayer } from './dismiss-stack.js';
+import { playDialogExit } from './motion.js';
 
 const GONG_NAMES = {1:'坎',2:'坤',3:'震',4:'巽',6:'乾',7:'兑',8:'艮',9:'离'};
 
@@ -46,7 +47,7 @@ function openJuSelect(gan) {
   let popJu = null;
   const closeJu = () => {
     if (popJu) { popJu(); popJu = null; }
-    if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+    playDialogExit(dlg, () => { if (dlg.parentNode) dlg.parentNode.removeChild(dlg); });
   };
   popJu = pushDismissLayer(closeJu, () => !!dlg.parentNode);
 

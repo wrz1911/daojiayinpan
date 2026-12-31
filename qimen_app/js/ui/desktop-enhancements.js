@@ -5,6 +5,7 @@
  *   - initWideCenter(): 监听 #panWrap 的 DOM 变更与窗口 resize, 宽屏两栏时左列垂直居中。
  */
 import { logErr } from './error-log.js';
+import { closeTopDismissLayer } from './dismiss-stack.js';
 
 export function initKeyShortcuts(doPanFn) {
 try {
@@ -49,7 +50,8 @@ try {
 
   document.addEventListener('keydown', function (e) {
     // Esc: 关闭弹窗(输入框聚焦时也要响应, 故置于最前)
-    if (e.key === 'Escape') { if (closeOverlays()) e.preventDefault(); return; }
+    // Esc 优先走统一关闭栈逐层关闭最顶层弹窗(干净注销并带退场动画); 栈空再兜底清理未入栈的 fixed 浮层
+    if (e.key === 'Escape') { if (closeTopDismissLayer()) { e.preventDefault(); return; } if (closeOverlays()) e.preventDefault(); return; }
     // 文本类控件内不劫持按键(方向键要留给下拉框自身)
     const el = e.target, tag = el && el.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (el && el.isContentEditable)) return;

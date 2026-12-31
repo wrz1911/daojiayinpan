@@ -58,3 +58,55 @@ export function withViewTransition(updateFn) {
   }
   return vt;
 }
+
+// 正在退场中的弹窗元素集合(幂等防重: 连按返回键或重复点击关闭只播一次退场并只移除一次)
+const _exitingDialogs = new WeakSet();
+
+/**
+ * 弹窗丝滑退场(纯 WAAPI 零依赖, 安全兜底优先):
+ *  - 调用方应先同步完成关闭栈注销(popLayer), 再调用本函数处理 DOM 移除;
+ *  - jsdom(无 element.animate)、不支持 WAAPI 的内核或 prefers-reduced-motion 下立即同步执行 removeFn 并返回 false;
+ *  - 浏览器中播遮罩淡出 + 首子卡片轻微回缩(150ms), 退场期间设 pointer-events:none 防误触下层宫格;
+ *  - finished Promise 与 setTimeout 双兜底(防内核 Promise 挂起导致隐形遮罩残留挡屏), removeFn 保证至多执行一次。
+ */
+export function playDialogExit(el, removeFn, duration = 150) {
+  if (typeof removeFn !== 'function') return false;
+  if (!el || typeof el !== 'object' || typeof el.animate !== 'function' || prefersReducedMotion() || el.isConnected === false) {
+    removeFn();
+    return false;
+  }
+  if (_exitingDialogs.has(el)) return true;
+  _exitingDialogs.add(el);
+
+  if (el.style) el.style.pointerEvents = 'none';
+  let doneCalled = false;
+  let timer = null;
+  const finishOnce = () => {
+    if (doneCalled) return;
+    doneCalled = true;
+    if (timer !== null) clearTimeout(timer);
+    _exitingDialogs.delete(el);
+    removeFn();
+  };
+
+  const dur = Math.max(0, Number(duration) || 150);
+  try {
+    const a1 = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur, easing: 'ease-in', fill: 'forwards' });
+    const child = el.firstElementChild;
+    if (child && typeof child.animate === 'function') {
+      child.animate(
+        [{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(6px) scale(0.97)', opacity: 0 }],
+        { duration: dur, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
+      );
+    }
+    if (a1 && a1.finished && typeof a1.finished.then === 'function') {
+      a1.finished.then(finishOnce, finishOnce);
+    }
+  } catch {
+    // WAAPI 调用异常不阻断关闭, 立即移除
+    finishOnce();
+    return false;
+  }
+  timer = setTimeout(finishOnce, dur + 60);
+  return true;
+}

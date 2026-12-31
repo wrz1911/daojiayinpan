@@ -1,4 +1,5 @@
 import { pushDismissLayer } from './dismiss-stack.js';
+import { playDialogExit } from './motion.js';
 /**
  * 宫位解释弹窗组件 —— UI 层 ESM 模块(第二阶段第一刀, 2026-12-31)
  * ------------------------------------------------------------------
@@ -211,7 +212,7 @@ export function createPalaceDialog(deps) {
     let popLayer = null;
     const closeOverlay = () => {
       if (popLayer) { popLayer(); popLayer = null; }
-      if (overlay.parentNode) overlay.remove();
+      playDialogExit(overlay, () => { if (overlay.parentNode) overlay.remove(); });
     };
     popLayer = pushDismissLayer(closeOverlay, () => !!overlay.parentNode);
 

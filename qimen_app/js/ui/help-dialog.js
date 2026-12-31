@@ -6,6 +6,7 @@
  */
 import { logErr } from './error-log.js';
 import { pushDismissLayer } from './dismiss-stack.js';
+import { playDialogExit } from './motion.js';
 import { JK_HELP } from './help-jk-data.js';
 import { XN_HELP } from './help-xn-data.js';
 
@@ -66,7 +67,7 @@ export function showHelpDialog(dlgId, DATA) {
     let popLayer = null;
     const closeRoot = () => {
       if (popLayer) { popLayer(); popLayer = null; }
-      root.remove();
+      playDialogExit(root, () => root.remove());
     };
     popLayer = pushDismissLayer(closeRoot, () => document.body.contains(root));
 
