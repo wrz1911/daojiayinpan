@@ -350,6 +350,44 @@ test('motion: playDialogExit 无 animate 同步移除、WAAPI 完成后移除、
   }
 });
 
+test('motion: computeSourceTransform 纯函数几何与 playDialogEnter/Exit 来源展开收回动画', async () => {
+  const { computeSourceTransform, playDialogEnter, playDialogExit } = await import('../qimen_app/js/ui/motion.js');
+  const prevDoc = globalThis.document, prevWin = globalThis.window;
+  globalThis.document = { documentElement: { clientHeight: 880 } };
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  try {
+    const card = { left: 10, top: 200, width: 380, height: 500 }; // 中心 (200, 450)
+    const origin = { left: 10, top: 100, width: 90, height: 90, bottom: 190 }; // 中心 (55, 145)
+    const t = computeSourceTransform(card, origin);
+    assert.equal(t.dx, -145, 'dx = 来源中心X - 卡片中心X = 55 - 200');
+    assert.equal(t.dy, -305, 'dy = 来源中心Y - 卡片中心Y = 145 - 450');
+    assert.equal(t.s, 0.2, '等比缩放下限保护为 0.2 不拉伸');
+
+    assert.equal(computeSourceTransform(card, { ...origin, width: 0 }), null, '宽度为 0 返回 null');
+    assert.equal(computeSourceTransform(card, { ...origin, top: 1200, bottom: 1290 }), null, '来源滚出屏幕底部返回 null');
+    assert.equal(computeSourceTransform(card, { ...origin, top: -200, bottom: -110 }), null, '来源滚出屏幕顶部返回 null');
+
+    // mock 卡片 WAAPI 与 CSS 动画取消
+    let cancelled = 0, lastFrames = null;
+    const fakeCard = {
+      animate(frames) { lastFrames = frames; return { finished: new Promise(() => {}) }; },
+      getBoundingClientRect: () => card,
+      getAnimations: () => [{ animationName: 'ui-pop-fade', cancel() { cancelled++; } }, { animationName: 'other', cancel() { throw new Error('不应取消其他动画'); } }],
+    };
+    const overlay = { isConnected: true, style: {}, firstElementChild: fakeCard, animate: () => ({ finished: new Promise(() => {}) }) };
+    assert.equal(playDialogEnter(overlay, origin), true, '有来源宫格时播放生长展开动画');
+    assert.equal(cancelled, 1, '取消默认 CSS ui-pop-fade 防双动画重叠');
+    assert.ok(lastFrames[0].transform.includes('translate(-145px, -305px) scale(0.2)'), '起始帧从来源宫格偏移位置缩放');
+
+    // 退出时向来源宫缩回(传空 removeFn 无动作, 仅验证动画帧)
+    playDialogExit(overlay, () => {}, 10, origin);
+    assert.ok(lastFrames[1].transform.includes('translate(-145px, -305px) scale(0.2)'), '退场末帧缩回来源宫格位置');
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+  }
+});
+
 test('motion + pan-anim: 原生 View Transition 运行期间状态标志正确且跳过重复宫格入场, 超时兜底复位', async () => {
   const { withViewTransition, isNativeViewTransitionRunning } = await import('../qimen_app/js/ui/motion.js');
   const { playGridEntrance } = await import('../qimen_app/js/ui/pan-anim.js');

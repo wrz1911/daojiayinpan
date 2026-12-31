@@ -1,5 +1,5 @@
 import { pushDismissLayer } from './dismiss-stack.js';
-import { playDialogExit } from './motion.js';
+import { playDialogEnter, playDialogExit } from './motion.js';
 /**
  * 宫位解释弹窗组件 —— UI 层 ESM 模块(第二阶段第一刀, 2026-12-31)
  * ------------------------------------------------------------------
@@ -209,10 +209,20 @@ export function createPalaceDialog(deps) {
     tpl.innerHTML = h;
     const overlay = tpl.content.firstElementChild;
     document.body.appendChild(overlay);
+    // 取当前宫格屏幕矩形作为空间来源, 打开从宫格展开、关闭缩回宫格(jsdom 全 0 矩形自动回退默认入场)
+    let originRect = null;
+    const gongEl = document.getElementById('gong' + g);
+    if (gongEl && typeof gongEl.getBoundingClientRect === 'function') {
+      const gr = gongEl.getBoundingClientRect();
+      if (gr && gr.width > 0 && gr.height > 0) {
+        originRect = { left: gr.left, top: gr.top, width: gr.width, height: gr.height, bottom: gr.bottom };
+      }
+    }
+    playDialogEnter(overlay, originRect);
     let popLayer = null;
     const closeOverlay = () => {
       if (popLayer) { popLayer(); popLayer = null; }
-      playDialogExit(overlay, () => { if (overlay.parentNode) overlay.remove(); });
+      playDialogExit(overlay, () => { if (overlay.parentNode) overlay.remove(); }, 150, originRect);
     };
     popLayer = pushDismissLayer(closeOverlay, () => !!overlay.parentNode);
 

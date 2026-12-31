@@ -71,13 +71,64 @@ export function withViewTransition(updateFn) {
 const _exitingDialogs = new WeakSet();
 
 /**
+ * 纯函数: 计算「弹窗卡片从来源宫格生长展开/缩回来源宫格」所需的位移与等比缩放(文字不变形)。
+ * @param {{left:number, top:number, width:number, height:number}} cardRect 居中卡片矩形
+ * @param {{left:number, top:number, width:number, height:number, bottom?:number}} originRect 来源宫格矩形
+ * @returns {{dx:number, dy:number, s:number}|null} 非法矩形或来源已滚出屏幕可视区时返回 null(走默认入场)
+ */
+export function computeSourceTransform(cardRect, originRect) {
+  if (!cardRect || !originRect) return null;
+  const nums = [cardRect.left, cardRect.top, cardRect.width, cardRect.height, originRect.left, originRect.top, originRect.width, originRect.height];
+  if (nums.some(n => typeof n !== 'number' || !Number.isFinite(n)) || cardRect.width <= 0 || cardRect.height <= 0 || originRect.width <= 0 || originRect.height <= 0) {
+    return null;
+  }
+  const viewH = (typeof document !== 'undefined' && document.documentElement && document.documentElement.clientHeight) || 8000;
+  const oBottom = typeof originRect.bottom === 'number' ? originRect.bottom : (originRect.top + originRect.height);
+  if (oBottom < 0 || originRect.top > viewH) return null; // 来源宫格已滚出屏幕, 退回普通中心缩放
+
+  const dx = (originRect.left + originRect.width / 2) - (cardRect.left + cardRect.width / 2);
+  const dy = (originRect.top + originRect.height / 2) - (cardRect.top + cardRect.height / 2);
+  const rawScale = Math.min(originRect.width / cardRect.width, originRect.height / cardRect.height);
+  const s = Math.min(0.98, Math.max(0.2, rawScale));
+  return { dx: Math.round(dx * 10) / 10, dy: Math.round(dy * 10) / 10, s: Math.round(s * 1000) / 1000 };
+}
+
+/**
+ * 宫详情类弹窗的「从来源宫格生长展开」入场(纯 WAAPI, 取消并接管默认 CSS ui-pop-fade 避免双动画):
+ * 不支持时返回 false 保留原 CSS 入场动画自动生效, 零回退垫片。
+ */
+export function playDialogEnter(el, originRect, duration = 260) {
+  if (!el || typeof el !== 'object' || typeof el.animate !== 'function' || prefersReducedMotion()) return false;
+  const card = el.firstElementChild;
+  if (!card || typeof card.animate !== 'function' || typeof card.getBoundingClientRect !== 'function') return false;
+  const info = computeSourceTransform(card.getBoundingClientRect(), originRect);
+  if (!info || (Math.abs(info.dx) < 8 && Math.abs(info.dy) < 8)) return false; // 来源本就在屏幕中心附近, 默认缩放已足够自然
+  try {
+    if (typeof card.getAnimations === 'function') {
+      for (const a of card.getAnimations()) { if (a && a.animationName === 'ui-pop-fade') a.cancel(); }
+    }
+    card.animate(
+      [
+        { transform: `translate(${info.dx}px, ${info.dy}px) scale(${info.s})`, opacity: 0.2 },
+        { transform: 'translate(0px, 0px) scale(1)', opacity: 1 }
+      ],
+      { duration: Math.max(0, duration), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * 弹窗丝滑退场(纯 WAAPI 零依赖, 安全兜底优先):
  *  - 调用方应先同步完成关闭栈注销(popLayer), 再调用本函数处理 DOM 移除;
  *  - jsdom(无 element.animate)、不支持 WAAPI 的内核或 prefers-reduced-motion 下立即同步执行 removeFn 并返回 false;
  *  - 浏览器中播遮罩淡出 + 首子卡片轻微回缩(150ms), 退场期间设 pointer-events:none 防误触下层宫格;
- *  - finished Promise 与 setTimeout 双兜底(防内核 Promise 挂起导致隐形遮罩残留挡屏), removeFn 保证至多执行一次。
+ *  - finished Promise 与 setTimeout 双兜底(防内核 Promise 挂起导致隐形遮罩残留挡屏), removeFn 保证至多执行一次;
+ *  - 传入第 4 参 originRect(来源宫格矩形)时, 卡片向来源宫格方向缩小收回, 形成空间闭环。
  */
-export function playDialogExit(el, removeFn, duration = 150) {
+export function playDialogExit(el, removeFn, duration = 150, originRect = null) {
   if (typeof removeFn !== 'function') return false;
   if (!el || typeof el !== 'object' || typeof el.animate !== 'function' || prefersReducedMotion() || el.isConnected === false) {
     removeFn();
@@ -102,9 +153,13 @@ export function playDialogExit(el, removeFn, duration = 150) {
     const a1 = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur, easing: 'ease-in', fill: 'forwards' });
     const child = el.firstElementChild;
     if (child && typeof child.animate === 'function') {
+      const info = originRect && typeof child.getBoundingClientRect === 'function'
+        ? computeSourceTransform(child.getBoundingClientRect(), originRect) : null;
       child.animate(
-        [{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(6px) scale(0.97)', opacity: 0 }],
-        { duration: dur, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
+        info
+          ? [{ transform: 'translate(0px, 0px) scale(1)', opacity: 1 }, { transform: `translate(${info.dx}px, ${info.dy}px) scale(${info.s})`, opacity: 0 }]
+          : [{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(6px) scale(0.97)', opacity: 0 }],
+        { duration: dur, easing: info ? 'cubic-bezier(0.4, 0, 1, 1)' : 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
       );
     }
     if (a1 && a1.finished && typeof a1.finished.then === 'function') {
