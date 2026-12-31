@@ -216,6 +216,7 @@ function doPan() {
      (比如)时盘开过"年神将"→切命理→切回时盘, 按钮要点两次才生效。 */
   _outerRing.resetOuterStates();
   if (_jkPanel) _jkPanel.resetToggles();
+  if (_gongInteraction) _gongInteraction.clearMark(); // 重排/切盘清掉旧三宫颜色与 #xhBar 说明卡(#xhBar 为 panWrap 兄弟节点不随重绘消失)
 
         // 山向模式: 单一数据源调用 core/shanxiang-engine.js(中心项 items[6] 对应输入角度主盘)
         if (panType === 4) {
@@ -441,7 +442,7 @@ function renderPan(engineData) {
 }
 
 // 金口诀与地/人八神控制器(纯计算在 core/jinkou-engine.js 与 core/aux-deities.js, 面板在 ui/jinkou-panel.js)
-let _jkPanel = null;   // 金口诀与八神控制器(下方初始化)
+let _jkPanel = null, _gongInteraction = null;   // 金口诀/八神控制器与宫格三宫交互实例(下方初始化)
 
 
 /* 开关型按钮的"已开启"态与各开关的实际状态保持同步(描边由 CSS .btn.on 给)。
@@ -527,7 +528,7 @@ const _storagePanel = createStoragePanel({
   getSaveMode: () => _saveMode,
   getXju, setXju,
   syncReplayState: createReplaySync({ getTime: () => ({ Y, M, D, hr, mn }), getPanType: () => panType, renderPan, getXpRecord, shenFull: SHEN, xingFull: XING, menFull: MEN }),
-  onReplayAuxSync: () => { const jkOpen = _jkPanel && _jkPanel.isOpen(); if (jkOpen) { if (panType === 1) _jkPanel.refresh(); else _closeJinKouPanel(); } closeXiangJu(); },
+  onReplayAuxSync: () => { const jkOpen = _jkPanel && _jkPanel.isOpen(); if (jkOpen) { if (panType === 1) _jkPanel.refresh(); else _closeJinKouPanel(); } closeXiangJu(); if (_gongInteraction) _gongInteraction.clearMark(); },
   getMlVals: () => _mlVals,
   setMlVals: (v) => { _mlVals = v; },
   getXpRecord, restoreXp,
@@ -840,14 +841,15 @@ function ensureGongDetail(cb) {
 // 页面空闲时预取宫详解数据(3 秒后), 用户点开宫详情时无需等待
 setTimeout(ensureGongDetail, 3000);
 // 宫格短按/长按与三宫通气交互统一由 ui/xianhou-mark.js 接管(替代旧内联与 window.onGongShortPress)
-createGongInteraction({
+_gongInteraction = createGongInteraction({
   getPanType: () => panType,
   getPalaces: () => panState().palaces || {},
   getKongGongs: () => panState().kongGongs || {},
   abbrMaps: { SHEN_ABBR, XING_ABBR, MEN_ABBR },
   gongInfo: GONG_INFO,
   showPalace: (g) => showPalace(g)
-}).install();
+});
+_gongInteraction.install();
 initCompassBg();
 installRippleFx();
 installHapticFeedback();

@@ -37,6 +37,7 @@ function _findMainGong(g) {
 }
 
 function _clearXianhouMark() {
+  _xhBase = 0;
   document.querySelectorAll('.xh-base,.xh-xian,.xh-hou').forEach(function (el) {
     el.classList.remove('xh-base', 'xh-xian', 'xh-hou');
   });
@@ -202,5 +203,5 @@ function onGongShortPress(g) {
     initGridEvents({ onShortPress: onGongShortPress });
   }
 
-  return { shortPress: onGongShortPress, toggleMark: toggleXianhouMark, install };
+  return { shortPress: onGongShortPress, toggleMark: toggleXianhouMark, clearMark: _clearXianhouMark, install };
 }
