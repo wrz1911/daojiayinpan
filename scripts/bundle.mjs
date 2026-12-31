@@ -18,7 +18,8 @@ const esbuild = require('esbuild');
 
 const ROOT_DEFAULT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// 存量经典脚本(各自内部为 IIFE, 靠 window 通信): ESM 同级 import 保证严格按声明顺序依次执行
+// 存量经典脚本(tyme4ts 官方 IIFE 浏览器包, 执行后挂 globalThis.tyme 供 core/calendar.js 复用):
+// 置于 ESM 入口最前确保历法全局先就绪; ESM 同级静态 import 由 esbuild 保证严格按序执行
 export const LEGACY_ORDER = [
   'tyme4j-browser.js',
 ];
@@ -35,9 +36,10 @@ export async function buildBundle({ root = ROOT_DEFAULT, log = true } = {}) {
     throw new Error('yinpan.html 含内联 <script>(CSP nonce 会废掉内联事件), 请移入 JS 文件');
   }
 
-  // ESM 入口代码: 按声明顺序 import 存量 IIFE; 新模块被这些模块 import 时会自动进入依赖图
-  // ui/index.js 最先安装错误捕获、术语委托与 window.__debug; 自有模块一律经 ESM import 进入依赖图(tyme4j 历法库亦由 core/calendar.js 显式 import)
-  const entryCode = "import './tyme4j-browser.js';\nimport './ui/index.js';\n" + LEGACY_ORDER.map((f) => `import './${f}';`).join('\n') + "\nimport './yinpan_app.js';\n";
+  // ESM 入口代码: 按 LEGACY_ORDER 依次导入历法 IIFE(最前就绪), 再导入 ui/index.js(安装错误捕获/术语委托/返回桥/__debug)与主装配入口;
+  // 其余 core/ 与 ui/ 模块全部由显式 import 自动进入 esbuild 依赖图(tree-shaking 去死代码)
+  const legacyImports = LEGACY_ORDER.map((f) => `import './${f}';`).join('\n');
+  const entryCode = legacyImports + "\nimport './ui/index.js';\nimport './yinpan_app.js';\n";
 
   const result = await esbuild.build({
     stdin: { contents: entryCode, resolveDir: jsDir, loader: 'js', sourcefile: '__bundle_entry.js' },
@@ -49,8 +51,9 @@ export async function buildBundle({ root = ROOT_DEFAULT, log = true } = {}) {
     write: false,
   });
 
-  const appSrc = fs.readFileSync(path.join(jsDir, 'yinpan_app.js'), 'utf8');
-  const ver = (appSrc.match(/const APP_VERSION = '([^']+)'/) || [])[1] || 'unknown';
+  // 版本号单一来源读 src-tauri/tauri.conf.json(CI 发版会把 tag 版本写入该文件; APP_VERSION 已迁至 ui/about-dialog.js 不再放主文件)
+  const tauriConf = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
+  const ver = String(tauriConf.version || 'unknown');
   const banner = `/*!
  * 道家阴盘奇门遁甲 v${ver} | MIT License
  * https://github.com/wrz1911/daojiayinpan

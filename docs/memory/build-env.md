@@ -47,9 +47,9 @@
   `npm install --legacy-peer-deps --allow-remote=all`（`package-lock.json` 有 integrity 校验兜底，不必改全局配置）。
   注意 npm 12 install 可能往 lock 顶层补 `"license"` 字段，不想带进无关提交可在提交前检查 diff。
 - **bundle 结构（统一打包器 `scripts/bundle.mjs`，`build.sh` 的 `cmd_bundle` 与 `dev-local.mjs` 均调用它）**：
-  - **ESM 入口依赖图打包**：入口首先 `import './legacy-globals.js'`（依赖 `core/` ESM 领域模块并挂载过渡期 `window.QM`/`qimenChart` 等）与 `import './ui/index.js'`（UI ESM 汇总与术语委托初始化），随后按 `LEGACY_ORDER` 依次 `import` 存量经典 IIFE 脚本；`core/` 与 `ui/` 新模块内部及 `qimen_bazi.js`/`qimen_chuanren.js`/`qimen_mingli.js` 顶层均通过显式 `import` 进入依赖图（esbuild `bundle: true` 自动解析顺序与 tree-shaking，不再用 `cat` 拼接）。
+  - **ESM 入口依赖图打包**：`bundle.mjs` 生成的入口代码先按 `LEGACY_ORDER` 导入 `'tyme4j-browser.js'`（官方 IIFE 历法包，置最前保证 `globalThis.tyme` 先就绪），再依次 `import './ui/index.js'`（安装术语点击委托、全局错误捕获、Android 返回桥 `__uiHandleBack` 与统一调试对象 `window.__debug`）和 `import './yinpan_app.js'`（主装配入口）；`core/` 与 `ui/` 其余模块以及 `qimen_bazi.js`/`qimen_chuanren.js`/`qimen_mingli.js`/`qimen_constants.js` 全部由显式 `import` 进入依赖图（esbuild `bundle: true` 解析依赖与 tree-shaking）。过渡桥 `legacy-globals.js` 与 `window.QM` 挂载**已彻底删除**（常量统一 `import { QM } from './core/constants.js'`）。
   - esbuild 参数已切为 `minify: true`、`target: 'esnext'`、`format: 'iife'`、`charset: 'utf8'`。**bundle 内是原始中文字面量**（不是 `\uXXXX`），可直接 grep 中文判断改动是否进 bundle。
-  - 版权 banner 在**压缩完成后**前置拼接，banner 版本号从 `yinpan_app.js` 的 `APP_VERSION` 抽取；`tyme4ts v1.5.7` 许可写在 banner 中。
+  - 版权 banner 在**压缩完成后**前置拼接，banner 版本号从 `src-tauri/tauri.conf.json` 的 `version` 字段读取（CI 发版写 tag 版本至此文件；`APP_VERSION` 已迁至 `ui/about-dialog.js`，曾出现主文件正则匹配不到输出 `vunknown` 的问题，已修复）；`tyme4ts v1.5.7` 许可写在 banner 中。
   - CSS 压缩产物为 `qimen_app/css/yinpan_app.min.css`（源文件 `yinpan_app.css` 不覆盖；拷贝到 `web/` 或 `www/` 时重命名为 `yinpan_app.css`）。
 - **CSP 与内联 `<script>` 防回归**：`tauri.conf.json` 的 `script-src` 为 `'self'` 不含 `'unsafe-inline'`（桌面端再叠加 nonce，内联 `on*=` 事件属性同样失效），`style-src` 保留 `'unsafe-inline'`（内联 style 大量使用）。全项目内联 `onclick`/`onchange`/`onkeydown`/`oninput` **已于 2026-12-31 清零，`qimen_boot.js` 的 `rebind`/`MutationObserver` 已删除**；所有交互用原生 `addEventListener`/事件委托。`bundle.mjs` 开头剥离 HTML 注释后用 JS 正则检查裸 `<script>`，有则抛错中止。
   - bash 坑：`if cmd; then` 是退出码 0 才进分支，python「发现问题 exit 1」必须配 `if ! cmd; then`。

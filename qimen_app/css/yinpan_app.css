@@ -74,7 +74,6 @@ p{margin:0px;}
 i{vertical-align:middle}
 input,textarea{outline:none;-webkit-user-select:text;user-select: text}
 .text{LINE-HEIGHT:30px;height:30px;border:0px;width:100%;outline:none;-webkit-user-select:text;user-select: text}
-.grayBack{background-color:var(--c-bg);}
 
 /* ===== 2. 排盘面板样式 (yinpan.css) ===== */
 @media (min-width: 390px){
@@ -99,8 +98,6 @@ input,textarea{outline:none;-webkit-user-select:text;user-select: text}
 #panHead .sizhuTitle{width:21%;color:var(--c-gold);font-size:14px;line-height:22px;}
 #panHead #itemTitle{color:var(--c-gold);line-height:30px}
 #panHead #dTitle{width:16%;color:var(--c-gold)}
-#headTable #realTitle{color:var(--c-gold);font-size:12px}
-#realTime{font-family:Arial;font-size:14px}
 #tdTitle td{color:var(--c-gold)}
 .edit{font-size:16px;color:var(--c-text-3)}
 #content{background:var(--c-bg);border:solid 1px var(--c-border);margin-top:-1px;padding:2px}
@@ -130,8 +127,6 @@ input,textarea{outline:none;-webkit-user-select:text;user-select: text}
 #ma3{width:55px;height:24px;text-align:right;vertical-align:top;color:var(--c-horse)}
 #ma4{width:55px;height:24px;text-align:left;vertical-align:top;color:var(--c-horse)}
 .top{height:20px;line-height:20px}
-.yiXingPan{border:solid 1px var(--c-text-2);width:100%;border-collapse:collapse;box-shadow:0 0 3px var(--c-border);}
-.yiXingPan td{border:solid 1px var(--c-text-2);padding-left:10px;padding-right:10px;background:var(--c-bg);color:var(--c-text)}
 .yinGan{text-align:center;width:30px}
 .waipan1{width:33%;text-align:center;line-height:24px;color:var(--c-text);height:24px}
 .waipan2{width:34%;text-align:center;line-height:24px;color:var(--c-text);height:24px}
@@ -156,12 +151,6 @@ input,textarea{outline:none;-webkit-user-select:text;user-select: text}
 .xiang{border-bottom:solid 1px var(--c-border);line-height:25px;font-size:14px;text-align:justify;padding-top:5px;padding-bottom:5px}
 #yixinghuandouDIV{border:solid 1px var(--c-border);padding-bottom:20px;margin-top:10px;display:none}
 .tableTitle{line-height:30px;text-align:center;border-top:solid 1px var(--c-border);padding-top:10px;margin-top:-1px}
-.tempTable{width:100%;margin-top:10px;margin-bottom:20px;}
-.maGONG1{width:55px;text-align:right;vertical-align:bottom;color:var(--c-horse);line-height:10px}
-.maGONG2{width:55px;text-align:left;vertical-align:bottom;color:var(--c-horse);line-height:10px}
-.maGONG3{width:55px;text-align:right;vertical-align:top;color:var(--c-horse);line-height:10px}
-.maGONG4{width:55px;text-align:left;vertical-align:top;color:var(--c-horse);line-height:10px}
-#itemInput{width:100%;float:left;margin-top:-13px;margin-left:-5px;padding:5px;border-radius:3px;border:solid 1px var(--c-border);line-height:30px;outline:none;background:var(--c-bg)}
 #attention{height:10px;line-height:25px;color:red;text-align:center}
 
 /* ===== 3. 应用覆盖样式 (yinpan_app.css) ===== */
@@ -192,7 +181,6 @@ body{padding-top:34px}
 /* 原为 border-bottom:none(避免多余线)。融合后这条线**正是**时间选择器与信息表之间
    唯一的分隔线, 故保留 —— 去掉它两者会粘在一起没有分界。 */
 .form-row:last-child{border-bottom:1px solid var(--c-border)}
-.form-label{color:var(--c-text-2);font-size:13px;min-width:55px}
 .sel-date{border:1px solid var(--c-border);border-radius:6px;padding:3px 6px;font-size:14px;color:var(--c-text);background:var(--c-bg);outline:none;text-align:center;text-align-last:center;-webkit-appearance:none;appearance:none;cursor:pointer;min-width:48px}
 .sel-date:focus{border-color:var(--c-theme);background:var(--c-bg)}
 .sel-zxj{border:1px solid var(--c-theme);border-radius:6px;padding:3px 6px;font-size:13px;color:var(--c-theme);background:var(--c-theme-bg);outline:none;text-align:center;text-align-last:center;-webkit-appearance:none;appearance:none;cursor:pointer}
@@ -212,12 +200,9 @@ body{padding-top:34px}
 #pan{table-layout:fixed!important}
 #pan td{vertical-align:top!important;padding-left:var(--pan-pad)!important;padding-right:var(--pan-pad)!important;padding-top:var(--pan-pad)!important}
 #pan .panItem{line-height:var(--pan-lh-sm)!important;font-size:var(--pan-fs-sm)!important}
-.yiXingPan{width:100%!important;table-layout:fixed!important}
 #yixinghuandouDIV{border:none!important;padding:0!important}
 #yixinghuandouDIV #content{margin-top:0!important}
 #content table{max-width:none!important}
-.tempTable{max-width:none!important;width:100%!important}
-.yiXingPan td{width:33.3%!important;vertical-align:top!important}
 #panHead #headTable td{padding:var(--pan-pad) 6px!important;font-size:var(--pan-fs)!important;line-height:var(--pan-lh)!important}
 /* 必须用 #panHead #headTable 双 id 选择器: 与 #panHead #headTable td 同级,
    否则(1 个 id)会被那条正文尺寸规则压掉, 四柱将显示成正文字号 */
@@ -237,7 +222,6 @@ span[id^="kong"]{font-size:28px!important;font-weight:bold!important;color:var(-
   .form-card{padding:2px 0 0!important}
   .form-row{padding:4px 6px!important}
   .form-row>div{flex-wrap:nowrap!important;white-space:nowrap!important}
-  .form-label{font-size:11px!important;min-width:44px!important}
   .sel-date{font-size:12px!important;padding:3px 3px!important;min-width:38px!important;border-radius:4px!important;background:var(--c-bg)!important}
   .sel-zxj{font-size:12px!important;padding:3px 6px!important}
   #pan td{padding-top:2px!important}
@@ -287,7 +271,7 @@ span[id^="kong"]{font-size:28px!important;font-weight:bold!important;color:var(-
    把容器撑开, 故补 overflow:hidden 让自动最小尺寸归零, 高度锁定为 1:1。 */
 #pan.cr-pan .pan-cell{overflow:hidden}
 .cr-card{position:absolute;z-index:2;white-space:nowrap;font-size:12px;line-height:16px;text-align:center;pointer-events:none}
-.cr-ctg,.cr-ctj,.cr-czhi,.cr-cdu,.cr-cgw{display:inline-block}
+.cr-ctg,.cr-ctj,.cr-czhi,.cr-cdu{display:inline-block}
 .cr-hrow{display:flex;flex-direction:column;align-items:center}
 .cr-bz-tbl{width:100%;border-collapse:collapse;font-size:13px;text-align:center}
 .cr-bz-tbl td{border:1px solid var(--c-border);padding:4px 2px}
@@ -404,7 +388,6 @@ span[id^="kong"]{font-size:28px!important;font-weight:bold!important;color:var(-
 #btnTable3 td:first-child{padding-left:0}
 #Tip{margin:6px auto;font-size:11px;color:var(--c-text-3);text-align:center;line-height:18px}
 #yixinghuandouDIV{margin:6px auto}
-.ml-inner{margin:0 auto}
 
 /* ══════ 八字盘(配色映射到主题变量, 暗色自动适配) ══════ */
 .bz-pan{overflow:auto;padding:6px 0}
@@ -525,7 +508,7 @@ span[id^="kong"]{font-size:28px!important;font-weight:bold!important;color:var(-
    各自写死 520px(部分 JS 内联为 340/500px), 宽屏下上下宽度不齐。
    现统一交给 #mainDIV 约束, 各区块一律撑满, 上下一致。 */
 #dayun_liunian, #btnTable1, #btnTable2, #Tip, #yixinghuandouDIV,
-.ml-inner, .ml-dy-wrap, .cr-bz-tbl, .cr-dy-tbl, .cr-grid-wrap, .xj-pan{
+.ml-dy-wrap, .cr-bz-tbl, .cr-dy-tbl, .cr-grid-wrap, .xj-pan{
   max-width:100%!important;margin-left:auto;margin-right:auto
 }
 
@@ -545,7 +528,7 @@ span[id^="kong"]{font-size:28px!important;font-weight:bold!important;color:var(-
    各模块原有类名不同, 这里归并到同一组规则, 后续新增盘型照此接入即可。 */
 body, #mainDIV, #panHead, #content, #dayun_liunian, #btnTable1, #btnTable2,
 .xj-pan, .cr-grid-wrap, .cr-content, .cr-inner, #yixinghuandouDIV,
-.ml-inner, .ml-dy-wrap, .ml-input-panel, .tempTable, .grayBack, #itemInput,
+.ml-dy-wrap, .ml-input-panel,
 .sel-date, .sel-zxj { background: var(--c-bg) }
 
 #panHead TABLE, #content TABLE, #dayun_liunian TABLE, .xj-pan TABLE,
@@ -560,10 +543,10 @@ body, #mainDIV, #panHead, #content, #dayun_liunian, #btnTable1, #btnTable2,
 .xj-head #itemTitle, .xj-head #dTitle, .xj-head #tdTitle td { color: var(--c-gold) }
 
 /* 说明行(颜色说明/交运/提示)统一为居中次级色 */
-#Tip, .bz-jy-out, #jieshiTip, .cr-dy-ss { text-align: center; color: var(--c-text-3) }
+#Tip, .bz-jy-out, .cr-dy-ss { text-align: center; color: var(--c-text-3) }
 
 /* 输入控件: 白底 + 统一边框, 保证改白后仍可辨识 */
-.sel-date, .sel-zxj, #itemInput { border: 1px solid var(--c-border) }
+.sel-date, .sel-zxj { border: 1px solid var(--c-border) }
 
 /* ══════ 按钮行与盘体左右边界对齐 ══════
    盘体(#panHead/#content)自带 1px 边框, 按钮行原本 100% 无边框,
@@ -656,7 +639,6 @@ body.mode-mingli{ --pan-fs-sz:20px; --pan-lh-sz:24px }
   body.mode-mingli{ --pan-fs-sz:26px; --pan-lh-sz:32px }
 }
 /* 易星盘/穿壬宫格同样走变量 */
-.yiXingPan td{ font-size:var(--pan-fs-sm)!important; line-height:var(--pan-lh-sm)!important }
 #pan.ml-pan .panItem, #pan.cr-pan .panItem{ font-size:var(--pan-fs-sm)!important; line-height:var(--pan-lh-sm)!important }
 
 /* 命理大运格: 可点击 + 选中态(JS 内联设置灰底/描边), hover 给即时反馈 */

@@ -60,7 +60,7 @@
 - 纯数据契约净化（算法公式逐字未改）：
   1. `computeBaZiDaYun` 的 `qiYunDesc` 改为**不含 `<span>` 的纯文本**（对齐 C++ 公共契约），另返回纯数据 `jiaoYunGan`/`jiaoYunMonth`/`jiaoYunDay`，并移除函数属性 `wxSpanBZ`；穿壬 UI 渲染处改用本地 `wxSpan(jiaoYunGan)` 拼回原色 HTML（实测界面交运行 HTML 与原逐字节相同）。
   2. `baziChart` 返回值去除 `pillars[].ganColor/zhiColor` 与 `curFortune[].ganColor/zhiColor` CSS 颜色字段，八字渲染层改为 `wxColorOf(干)` 实时查色（值完全相等）。
-  3. `baziChart`/`computeBaZiDaYun` 所需的「当前年」改为显式必传 `opts.nowYear`（未传抛 `TypeError`）；过渡桥 `legacy-globals.js` 挂在 `window` 上的兼容函数为旧调用方补 `nowYear: new Date().getFullYear()`，保证 UI 高亮行为不变、领域函数自身可重现。
+  3. `baziChart`/`computeBaZiDaYun` 所需的「当前年」改为显式必传 `opts.nowYear`（未传抛 `TypeError`）；原过渡桥 `legacy-globals.js` **已彻底删除**（不再向 `window` 挂载带默认年份的兼容函数）；所有 UI、测试与工具脚本调用 `core/` 纯函数时**必须显式传入 `nowYear`**（UI 层在调用处写 `nowYear: new Date().getFullYear()`），保证领域函数自身纯粹、可重现且零 `window` 依赖。
 - 测试与 lint 加固：
   - `core-baseline` 白名单审计确认：时/刻/心/山向/穿壬页面盘与 `qimenChart`/`chuanRenChart` 接口**全部零漂移**，仅命理 `pan6` 的 `ml` 纯数据对象按上述纯净化点变更（已更新 56 项基准）。
   - 新增 `test/core-bazi-chuanren.test.mjs`（用 `git show HEAD:...` 的 `v1.5.1` 代码在固定 `FakeDate` 沙箱里做参照实现）：300 组 `baziChart` + 300 组 `computeBaZiDaYun` + 500 组 `chuanRenChart` 对拍零差异，`baziLiuYue/Ri/Shi`/`baziXiaoYun`/`baziYunShenSha` 全等对拍。累计 `node --test` 12 项用例全绿。

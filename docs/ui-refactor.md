@@ -1,5 +1,17 @@
 # 第二阶段：UI 前端层现代化重构台账
 
+> **✅ 重构完结总览（最终落地快照，2026-12-31 后续轮次汇总）**
+>
+> 本文下方按轮次记录了重构过程；其中部分「过渡约定」与「待拍板项」在后续轮次已经完成或推翻。为避免误读，**最终真实状态以此总览与根目录 `AGENTS.md` 为准**（下方历史轮次原文保留作过程追溯）：
+>
+> - **主入口瘦身**：`yinpan_app.js` 从重构前的 **17,085 行**降至 **约 992 行**（单模块硬上限 1000 行全程守住），只做模块装配与 `deps` 注入。
+> - **模块分层**：拆出 **`core/` 13 个纯计算 ESM 模块**（无 DOM、显式传 `nowYear`）与 **`ui/` 33 个 UI ESM 模块**（弹窗、抽屉、动效、存储、返回栈、轻提示、触感、盘面状态 `pan-state.js` 等）。原根目录 `qimen_constants.js`、`qimen_engine_min.js` 等纯计算已迁入 `core/`（旧文件仅为对拍/parity 沙箱保留参考，不进入运行时打包图）。
+> - **彻底删除的文件与全局桥（非仅精简）**：`qimen_boot.js` 与 `rebind`/`MutationObserver` 解析器**已删除文件**（有测试断言其不存在）；过渡桥 `legacy-globals.js`、`window.QM`、`window.__uiModules`、全局 `window.onGongShortPress` **均已删除（代码引用为 0）**。统一调试全局 `window.__debug` 集中在 `ui/index.js` 安装（含 `qimenChart/shanxiangChart/chuanRenChart/jinkoujueChart/panState`）。
+> - **内联事件**：全项目 HTML 与动态模板 **零内联 `on*=`**，统一 `addEventListener` 与容器/文档事件委托；`qimen_boot.js` 精简到 19 行再删除都是过程节点。
+> - **Android 返回键（下方第 30 轮「待拍板项」已实现）**：新增 `ui/dismiss-stack.js` 关闭栈与 `installBackBridge()`（`window.__uiHandleBack`），配合 Android 原生 `OnBackPressedCallback` 实现「**有弹窗/抽屉先关最上层浮层，全部关完再退后台**」；桌面 `Esc` 走同一关闭栈。
+> - **现行质量红线（以 `npm test` 为准）**：`scripts/bundle.mjs` 打 bundle（版本 banner 读 `src-tauri/tauri.conf.json`）→ `scripts/snapshot.js`（**27 盘快照零漂移**）→ `scripts/core-baseline.js`（**66 项全字段基准零漂移**）→ `node --test test/*.test.mjs`（当前 **71 项测试全绿**，含 `ui-no-inline-events`、`ui-no-global-bridges`、存档兼容与竞态测试）→ eslint（**0 errors**，warnings 零新增）。
+> - **平台方向**：以**手机 Android 端**为第一核心场景；桌面正式产物改由 GitHub CI 出普通 `.zip`（本仓库本地配置已同步，未 push）。
+
 > 目标：视觉外观与交互位置保持原样的前提下，把巨型 IIFE 拆成 `ui/` ESM 模块、消除内联 `onclick` 与 `rebind` 解析器、清退跨模块 `window` 互传。
 > 原则：每拆一块就跑 `npm test`（66 项全字段基准含 `tipText` 错误监控 + 27 盘快照 + `node --test` + 严格 eslint）与 jsdom 交互回归；存量 `rebind` 在剩余内联 `onclick` 清零前保留兜底。
 

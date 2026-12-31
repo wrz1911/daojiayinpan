@@ -2,25 +2,23 @@
 
 > 本文只保留**当前仍有效**的 UI、交互、CSP 与存档规范及踩坑细节；现行铁律见 [AGENTS.md](../../AGENTS.md)。
 > 已被推翻的第一版 CSP 结论、2026-09-22 信息表 ①~⑮ 像素压缩试错流水、演进期互相矛盾的手势旧描述与 WSL 验证脚本原文，已迁至 [../history/ui-info-table-and-csp-trials.md](../history/ui-info-table-and-csp-trials.md) 与 [../history/windows-and-wsl-env.md](../history/windows-and-wsl-env.md)。
-> 整理日期：2026-12-31（手势矩阵与盘型路由已对照 `qimen_app/js/yinpan_app.js` 源码核准）。
+> 整理日期：2026-12-31（2026-12-31 晚间二次复核：已按第二阶段重构完结后的 ESM 模块与状态收口现状更新）。
 
-## 桌面端 CSP 与 rebind（现行机制）
+## CSP 与事件绑定（现行机制：内联事件清零 + 纯程序化事件委托）
 
-> **过渡状态说明（2026-12-31）**：以下 rebind 是「存量代码用字符串 `onclick` + CSP 限制」的过渡方案；按本次重构铁律，新模块一律用 `addEventListener` / 事件委托，存量逐步迁移完后 `rebind` 解析器将退役删除。
+> **重构完结状态（2026-12-31）**：`qimen_boot.js` 文件与 `rebind`/`MutationObserver` 解析执行器**已于第二阶段第 24 轮彻底删除**（其历史原文与中间态保留在 [../history/original-backup/ui-ux.md](../history/original-backup/ui-ux.md) 供追溯，**严禁再按旧 rebind 机制编写代码**）。
 
-- **两层根因（均已验证）**：
+- **两层 CSP 根因（均已验证）**：
   1. Tauri **编译期**为 HTML 内联 `<script>`/`<style>` 算 sha256 注入 CSP（`tauri-codegen`）；且按 CSP 规范，`script-src` 一旦出现 hash/nonce，同行的 `'unsafe-inline'` 即被忽略。
-  2. 更根本的一层：**Tauri 2 运行时会注入自己的 nonce**（二进制内含 `__TAURI_SCRIPT_NONCE__` / `__TAURI_STYLE_NONCE__`）并追加进 CSP。因此**只要桌面端配置了 CSP，内联 `onclick/onchange/onkeydown` 就永远无效**，与 HTML 里有没有内联 `<script>` 无关。`getAttribute('onclick')` 仍能读到属性字符串，拿它判断「事件是否已绑定」会误判。
-- **现行解法（`qimen_boot.js` 的 rebind）**：
-  - HTML 中不放内联 `<script>`（`build.sh` 构建时会剥离注释后检查，发现即失败）；启动脚本放 bundle 首位的 `qimen_boot.js`。
-  - 启动与动态渲染时，把可解析的内联属性解析后**移除属性**并赋给 `el.onclick/onchange/onkeydown` 程序化绑定（物理消除内联路径，三端统一且不会双触发）。
-  - 用 `MutationObserver`（childList + subtree，微任务去抖）自动接管所有 `innerHTML` 动态渲染节点。
-  - 解析器只支持白名单形式：`fn()` / `fn(N)` / `fn('s')` / `fn(event)` / `window.fn()` / `event.stopPropagation()` / `event.preventDefault()` / `this.remove()` / `document.getElementById('x').remove()` 及分号组合；**不使用 `eval` / `new Function`**（CSP 无 `unsafe-eval`）；函数引用在**执行时**才从 `window` 查（兼容函数定义在 bundle 后部）。解析不了的复杂语句抽成具名函数（如 `clampShanXiangDeg`），`this` 语义由接管层 `fn.apply(host)` 保持。
-- **相关教训**：
-  - 不要「先探测内联是否有效再决定挂不挂」（WebKitGTK 下 `probe.click()` 不触发属性 handler 会导致委托与内联同时执行、toggle 双触发）——要么纯内联要么纯程序化，本项目统一走程序化。
-  - 验证 CSP 修复必须验证「**只有内联属性、没有程序化兜底**」的元素（如地八神/人八神/玄女16诀/金口诀四按钮），只测走了兜底的宫格会给出假阳性。
-  - 判断桌面端 CSP 实际行为以二进制 `strings` / 运行时实际 CSP 为准，不要只看配置文件里写了 `'unsafe-inline'`。
-  - jsdom 验证「恰好触发一次」时，闭包内部引用无法被 `window` 上的 spy 拦截，用**功能结果**（如面板 DOM 出现/消失）反推次数更可靠（jsdom 测试需 `runScripts:'outside-only'` + 手动 eval 注入，补 `matchMedia`/`requestAnimationFrame`）。
+  2. 更根本的一层：**Tauri 2 运行时会注入自己的 nonce**（`__TAURI_SCRIPT_NONCE__`）并追加进 CSP。因此**只要桌面端配置了 CSP，HTML 内联 `onclick/onchange/onkeydown` 就永远无效**，与 HTML 里有没有内联 `<script>` 无关。
+- **现行统一解法（纯程序化绑定 + 容器/文档级事件委托）**：
+  - **内联 `on*=` 属性全项目清零**：模板字符串与 HTML 中不写任何 `onclick=`/`onchange=` 等属性；渲染出的 DOM 内联事件属性为 0，由防回归测试 `test/ui-no-inline-events.test.mjs`（断言 `qimen_boot.js` 文件不存在、HTML 与六盘渲染后 DOM 零内联 `on*`）自动拦截。
+  - **原生事件绑定**：模块内使用 `el.addEventListener(...)`、`.onclick = fn` 或 `data-*` 属性驱动的容器事件委托（例如金口诀 `data-jk`/`data-jkadv` 挂一次委托在常驻 `#jinkoujueDIV`、宫格短按/长按统一委托在 `ui/grid-events.js` 与 `ui/xianhou-mark.js`）。**不依赖 `window` 全局函数供内联调用**（`window.onGongShortPress` 等旧导出均已退役）。
+  - **HTML 禁止裸内联 `<script>`**：由 `scripts/bundle.mjs` 在打包前剥离 HTML 注释后用正则 `/<script>[^<]/` 检查，发现即抛错中止构建（不能仅靠 `build.sh`）。
+- **相关验证教训（仍有效）**：
+  - 验证事件绑定可靠性必须覆盖「只改 DOM 不靠旧兜底」的按钮与面板，并在施加**真实 Tauri CSP HTTP 响应头**的 WebKitGTK 环境下端到端点击验证，不能只在宽松的浏览器里测。
+  - 判断桌面端 CSP 实际行为以运行时实际生效 CSP / 事件触发结果为准，不要只看配置文件里写了 `'unsafe-inline'`。
+  - jsdom 验证「恰好触发一次」时，闭包内部引用无法被 `window` 上的 spy 拦截，用**功能结果**（如面板 DOM 出现/消失、数据字段变化）反推次数更可靠（jsdom 测试需 `runScripts:'outside-only'` + `w.eval(bundle)` 注入，并补 `matchMedia`/`requestAnimationFrame`/`scrollIntoView` stub）。
 
 ## 信息表与宫格布局（现行规范）
 
@@ -28,8 +26,8 @@
   - Android WebView 字体缩放由 `MainActivity.java` 中 `setTextZoom(100)` 固定（CI / `build-android.sh` 模板写入），不随系统 `font_scale` 放大。
   - 标头/小字行使用独立行高变量 `--pan-lh-xs`；相关规则须带 `!important` 覆盖 `#panHead #headTable td` 的统一行高规则。
 - **四柱竖排**：时/刻/心/命理/穿壬的四柱（五柱）干支竖排（`<br>` 分隔）并加大字号，统一挂专属 class **`sizhu-v`**（CSS 选择器 `#panHead #headTable .sizhu-v` 控制字号）。**山向例外**：山向的「干支」行虽也用 `sizhu` class，但它是单柱横排，**不加 `sizhu-v`**。用专属 class 而非全局变量就是为了精确排除山向。
-- **日期行与月将**：日期行显示公历时间与精简农历 + 月将，形如 `日期 | 2026-09-22 23:31:00 八月十三【月将巳】`（农历去「年份/括号/末尾日」）。`window._nongliFull` 仍保留完整农历（含「日」）供存档使用。
-  - `_doSave` 保存排盘记录时取 `params` 里的 `year/month/day/hour/minute` + `window._nongliFull` 生成时间串，**不要读 DOM `innerText`**（DOM 文案调整不会污染存档格式）。
+- **日期行与月将**：日期行显示公历时间与精简农历 + 月将，形如 `日期 | 2026-09-22 23:31:00 八月十三【月将巳】`（农历去「年份/括号/末尾日」）。完整农历（含「日」）收口在 `ui/pan-state.js` 的 `nongliFull` 字段（`panState().nongliFull`），**不再双写 `window._nongliFull`**。
+  - `_doSave`（在 `ui/storage-panel.js`）通过 `deps.getNongliFull()`（宿主注入 `() => panState().nongliFull`）拼接 `params` 里的 `year/month/day/hour/minute` 生成时间串，**不要读 DOM `innerText`**（DOM 文案调整不会污染存档格式）。
 - **局数行与自选局**：节气与局数合并在一行（`节气区间 + [自选] + 阴遁X局`）。自选局控件位于时间行 `#timeRow` 内的 **`#zxjSpan`**，**仅时盘(1)/刻盘(2)显示**，心盘(3)/山向(4)/穿壬(5)/命理(6)隐藏（心盘是自定义局，本就不该有自选局）。
   - 旧的空容器 `#zxjRow` 已删除；`setPanType` 的显隐逻辑**直接对 `#zxjSpan` 判断**（不能包在 `if(zxjRow)` 里，否则 `zxjRow` 为 null 导致整块死代码、切回时盘自选局不恢复）。
 - **宫格九宫结构**：
@@ -44,7 +42,7 @@
 
 ### 真实行为矩阵
 
-源码依据：`yinpan_app.js` 中 `LONG_PRESS_PAN_TYPES = [1, 2, 4, 6]`、`SHORT_PRESS_RESERVED = [1, 2, 6]`、`onGongShortPress`、`showPalace`、`_bindGridLongPress`。
+源码依据：`ui/xianhou-mark.js`（`LONG_PRESS_PAN_TYPES = [1, 2, 4, 6]`、`SHORT_PRESS_RESERVED = [1, 2, 6]`、短按 `toggleXianhouMark` 分发与三宫标记渲染）、`ui/grid-events.js`（宫格长短按统一事件委托）与 `ui/palace-dialog.js`（`showPalace`）。
 
 | 盘型 (panType) | 短按 | 长按（550ms） | `showPalace` 路由 |
 |---|---|---|---|
@@ -61,25 +59,25 @@
 - **长按防误触与合成 click 拦截（`_bindGridLongPress`，document 级事件委托）**：
   - 心盘(3) 虽不在 `LONG_PRESS_PAN_TYPES` 里，但也纳入长按监听（走 else 分支的三宫标记）。
   - Android WebView 在 `touchend` 后会补发合成的 `mousedown`/`mouseup`/`click`：① `begin` 里**绝不能重置**抑制标志（合成 mousedown 会再进一次 `begin` 把标志清掉）；② 长按成立时置位 `suppressClick`，在 document 的 **capture 阶段** `stopPropagation()` + `preventDefault()` 拦掉紧随的 click；③ 加 **1.5 秒超时兜底**复位标志，防止系统手势吃掉 click 后误拦下一次真短按。
-- **符号简称与全名归一化**：`showPalace` 的解释表（`SHEN_INFO`/`XING_INFO`/`MEN_INFO` 及 `*_FULL`/`WUCHENG_*`）键全是全名（`九天/天柱/生门`），而山向/命理 `window._palaces` 直接引用引擎数据存的是**简称**（`天/柱/生`）。`showPalace` 开头的 `_toFull(val, ABBR)` 会先反查转全名，四套盘才共用同一解释数据，**勿去掉归一化**（否则满屏 `undefined`）。
+- **符号简称与全名归一化**：`showPalace` 的解释表（`SHEN_INFO`/`XING_INFO`/`MEN_INFO` 及 `*_FULL`/`WUCHENG_*`）键全是全名（`九天/天柱/生门`），而山向/命理盘面数据（经 `deps` 注入与 `ui/pan-state.js` 传递，不再挂 `window._palaces`）存的是**简称**（`天/柱/生`）。`showPalace` 开头的 `_toFull(val, ABBR)` 会先反查转全名，四套盘才共用同一解释数据，**勿去掉归一化**（否则满屏 `undefined`）。
   - JS 优先级坑：`'八神·'+(ABBR)[x]||x` 因 `+` 优先于 `||` 会得到非空串 `'八神·undefined'`，必须写 `'八神·'+((ABBR)[x]||x)`。
 - **先后天三宫标记（`toggleXianhouMark`）**：
-  - 高亮本宫 + 先天宫 + 后天宫（各带「本/先/后」角标）并在盘上方插入 `#xhBar` 说明条（卦名/五行/盘面符号/关键词/卦意首句/角色与读法）。数据映射 `XIANTIAN_GONG` / `HOUTIAN_GONG` / `GONG_GUA`。
+  - 高亮本宫 + 先天宫 + 后天宫（各带「本/先/后」角标）并在**盘面下方**（插在 `#panWrap` 之后、`#mainDIV` 玉牌内）插入 `#xhBar` 玉牌说明卡（卦名/五行/盘面符号/关键词/卦意首句/角色与读法）。数据映射 `XIANTIAN_GONG` / `HOUTIAN_GONG` / `GONG_GUA`。
   - 副盘复用同一批 `gong` id 且渲染在 `#panWrap > #yixinghuandouDIV` 内，取宫格必须经 `_findMainGong()` 排除副盘；角标绝对定位需 td `position:relative`；高亮用 `box-shadow: inset 0 0 0 3px` 不撑表格布局。
   - 重排盘后标记自动消失（以 DOM 为准判断）；本宫/先天宫空亡有动态提示文案。
-  - 宫格生成时写的是内联属性 `onclick="onGongShortPress(N)"`，启动/渲染后由 `qimen_boot.js` rebind 移除该属性并转为 `el.onclick` 程序化绑定（`window.onGongShortPress` 已导出供引用查找）。
-- **玄女16诀在心盘**：心盘 `#btnTable3` 按钮顺序为 `btnXuanNv` → `btnJinKou`（地八神/人八神不加心盘）。`xuanNv16()` 依赖 `window._shiZhi` 与 `window._isYin`，这两者在 `renderXinpan` 中已从 `_xpBgSizhu` 时柱与 `_xpBgIsYin` 补齐——**把依赖全局量的功能搬到新盘型时，先 grep 确认目标盘型的渲染路径有给它赋值**。
+  - 宫格生成时**不写内联 `onclick`**，也不导出 `window.onGongShortPress`；统一由 `ui/grid-events.js`（配合 `xianhou-mark.js` 的交互规则）在文档级事件委托中分发短按/长按并拦截长按后的合成 click，副盘（`#yixinghuandouDIV`/`#xiangjuDIV` 等）按容器排除。
+- **玄女16诀在心盘**：心盘 `#btnTable3` 按钮顺序为 `btnXuanNv` → `btnJinKou`（地八神/人八神不加心盘）。`outer-ring.js` 中玄女16诀通过内部 `_shiZhi()`/`_isYin()`（转调 `deps.getShiZhi` / `deps.getIsYin` 读取器，最终读自 `ui/pan-state.js` 的 `shiZhi`/`isYin`）取值，**不再读 `window._shiZhi`/`window._isYin`**——**给新盘型接入外圈功能时，先确认目标盘型排盘路径已通过 `setPanState` 写入对应的 `shiZhi`/`isYin`**。
 - **穿壬外圈阴干移入（`doChuanRen`）**：渲染后 RAF 把外圈 `yinGan` 移入宫格 `topRow`，**逻辑必须幂等**（移入后清空原 `yg.textContent` + 移入前移除 `.cr-anGan` 标记 span），否则重复执行显示两次。
 - **其它现行 UI 事实**：
   - bottomBar 三按钮顺序：`排盘历史 / 关于 / 保存`（「关于」居中为用户指定）；关于弹窗 = 应用名 + `APP_VERSION` + 作者「地天泰」+ 项目地址。
   - 全局错误静默记录：`window.onerror` / `unhandledrejection` → localStorage ring buffer 30 条，有错时右下角显示 ⚠，点击复制日志并清空。
-  - 已按用户要求删除的旧功能：独立 tests 测试套件、产品内调试诊断代码（console / `_xpErrors` / `_xpOpLog`）、盘图截图（html2canvas）——不要加回。
+  - 测试与调试边界：**现行测试统一放在仓库根 `test/*.test.mjs`**（由 `npm test` 经 `node --test` 执行，不在产品页面内嵌测试面板）；产品内调试诊断日志代码（`_xpErrors` / `_xpOpLog`）与盘图截图（html2canvas）已按用户要求移除——不要加回。（注：历史早期曾删除旧内嵌测试页，与当前 `test/` 目录无关。）
 
 ## CDP / 真机交互验证手法（现行可用）
 
 - **改代码后测试必须 `am force-stop` 再 `am start`**：只 `am start` 只是把已在运行的 Activity 带到前台，不重载页面，测到的还是旧 CSS/JS。另：应用会通过 localStorage 恢复上次盘型，测指定盘型前要先点对应 radio 并回读确认 `input[name=panType]:checked`（同时注意 WebView 在后台会挂起 JS，CDP 前要确保应用在前台）。
 - **CDP 测点击坐标**：`getBoundingClientRect()` 取坐标后**不能在测量与触摸之间插入等待**（延迟滚动/重排会让坐标落到别的元素上）。可靠步骤：① `scrollIntoView({behavior:'instant'})`；② `document.elementFromPoint(x,y)` 反查确认 `hit` 就是目标元素（不中就重试）；③ 测量后立即 `Input.dispatchTouchEvent`。
-- **验证触摸分发因果链用事件探针**：光看弹窗有没有开容易误判，在目标宫格挂 click 监听、在 document 挂 capture 监听，长按后比对 `probe.gong` 与 `probe.doc`：`doc>0 且 gong=0` 即证明「click 已派发但被长按接管层在捕获阶段正确拦截」（同时可读 `window._xpOverlay.style.display` 确认状态）。
+- **验证触摸分发因果链用事件探针**：光看弹窗有没有开容易误判，在目标宫格挂 click 监听、在 document 挂 capture 监听，长按后比对 `probe.gong` 与 `probe.doc`：`doc>0 且 gong=0` 即证明「click 已派发但被长按接管层在捕获阶段正确拦截」（同时可读 `document.getElementById('xpOverlay')?.style.display` 确认状态）。
 - **CDP 直连 Android WebView**：应用开启 `webContentsDebuggingEnabled`，可用 `adb forward tcp:9230 localabstract:webview_devtools_remote_<pid>`（**换非 9222 端口**，9222 常被桌面浏览器占用），HTTP 取 `/json` 的 `webSocketDebuggerUrl`；Python `websocket-client` 连接须加 `suppress_origin=True`（否则 403）。
 
 ## 持久化与存档（现行规则）
