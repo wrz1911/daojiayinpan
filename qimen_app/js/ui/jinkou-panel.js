@@ -1,7 +1,7 @@
 /**
  * 金口诀排盘面板与地/人八神开关 —— UI 层 ESM 模块(第二阶段第 20 轮)
  * 由 yinpan_app.js 迁出的金口诀面板(_jk* 状态机、中宫/十二宫/输入区/起法区渲染、事件委托、
- * 字号自适应、原地关闭)与地八神/人八神显隐状态与绘制。
+ * 起法与高级区渲染、原地关闭)与地八神/人八神显隐状态与绘制。
  * 状态私有于控制器闭包: _jkShow 通过 isOpen() 暴露给主文件按钮高亮同步;
  * 时间入参(getTime)、主盘按钮态同步(syncToggleBtns)、玄女长按抑制(consumeXnLongPress)由 deps 注入。
  * 排课与八神计算直接 import 自 core/ 纯函数模块。
@@ -140,7 +140,7 @@ function _jkPick(idx) {
     if (ctr) { ctr.innerHTML = _jkCenter(chart); playSoftFadeIn(ctr, 4, 175); }
     const info = document.getElementById('jkInfo');
     // 起法区也在 #jkInfo 内, 必须一并重绘 —— 否则点十二宫后起法区会被冲掉
-    if (info) { info.innerHTML = _jkInfoHtml(chart) + _jkAdvHtml(_jkOpts(), chart) + _jkAdvNumHtml(_jkOpts()); playSoftFadeIn(info, 5, 195); }
+    if (info) { info.innerHTML = _jkInfoHtml(chart) + _jkAdvHtml(_jkOpts(), chart) + _jkAdvNumSection(_jkOpts()); playSoftFadeIn(info, 5, 195); }
     // 先清掉全部高亮, 再标记当前宫 —— 用 class 而非 inline style,
     // 避免切换后宫位残留底色与内容叠在一起
     document.querySelectorAll('#jinkoujueDIV [data-jk]').forEach(el => el.classList.remove('jk-sel'));
@@ -205,6 +205,128 @@ function _jkInfoHtml(chart) {
     line('地煞', ss.shensh4 && ss.shensh4[4]);
 }
 
+const _JK_WX_CLASS = { 水:'wx-shui', 木:'wx-mu', 火:'wx-huo', 土:'wx-tu', 金:'wx-jin' };
+const _JK_WS_COLOR = { '旺':'var(--wx-huo)', '相':'var(--wx-mu)', '休':'var(--c-text-3)', '囚':'var(--c-text-3)', '死':'var(--c-text-4)' };
+const _JK_SEL_STYLE = 'margin-left:6px;border:1px solid var(--c-border);border-radius:6px;padding:2px 4px;font-size:inherit;color:var(--c-text);' +
+  'background:var(--c-bg);outline:none;text-align:center;text-align-last:center;-webkit-appearance:none;appearance:none;cursor:pointer;min-width:44px';
+
+// 单宫: 只列 干支 / 旺衰 / 用 —— 不显神名; 四行干支同列、旺衰同列, 与中宫排法一致
+function _jkCellHtml(h, curIdx) {
+  const col = n => _JK_WX_CLASS[JK_WX_NAME[n]] || '';
+  const u = n => h.yongwei === n ? '<span style="color:var(--wx-huo);font-weight:bold">用</span>' : '';
+  // 干支右对齐(单字与双字末字对齐); 行高按字号自适应; 52%+20% 后留约 28% 给「用」标记
+  const line = (a, ws, mk) => '<div style="display:flex;align-items:baseline;white-space:nowrap;height:1.42em;gap:3px">' +
+    '<span style="flex:0 0 52%;overflow:hidden;text-align:right">' + a + '</span>' +
+    '<span style="flex:0 0 20%;color:' + (_JK_WS_COLOR[ws] || 'var(--c-text-3)') + '">' + ws + '</span>' +
+    '<span style="flex:0 0 auto">' + (mk || '') + '</span></div>';
+  const isCur = h.difenIdx === curIdx;
+  return '<div data-jk="' + h.difenIdx + '"' +
+    ' class="jk-cell' + (isCur ? ' jk-sel' : '') + '"' +
+    ' style="cursor:pointer;box-sizing:border-box;padding:3px 2px 2px;font-size:var(--jk-cf,11px);line-height:1.25;overflow:hidden;' +
+    'border-right:1px solid var(--c-border);border-bottom:1px solid var(--c-border)">' +
+    line('<span class="' + col(h.renWx) + '">' + h.renYuan + '</span>', h.renWs, '') +
+    line(wxSpan(h.guiGanZhi), h.guiWs, u(2)) +
+    line(wxSpan(h.jiangGanZhi), h.jiangWs, u(3)) +
+    line('<span class="' + col(JK_ZHI_WX[h.difenIdx]) + '">' + h.difenZhi + '</span>', h.difenWs, '') +
+    '</div>';
+}
+
+// 十二宫按地支方位：上南下北·左东右西; -1 为中宫(跨 2x2), -2 为占位不生成元素
+function _jkGridCellsHtml(chart) {
+  const order = [5,6,7,8, 4,-1,9, 3,-2,10, 2,1,0,11];
+  const curIdx = chart.cur.difenIdx;
+  const byIdx = {}; chart.houses.forEach(h => { byIdx[h.difenIdx] = h; });
+  let cells = '';
+  for (const k of order) {
+    if (k === -1) {
+      cells += '<div id="jkCenter" style="grid-row:2/4;grid-column:2/4;overflow:hidden;' +
+        'border-right:1px solid var(--c-border);border-bottom:1px solid var(--c-border)">' + _jkCenter(chart) + '</div>';
+    } else if (k >= 0) {
+      cells += _jkCellHtml(byIdx[k], curIdx);
+    }
+  }
+  return '<div style="display:grid;gap:0;' +
+    'grid-template-columns:0.82fr 1.18fr 1.18fr 0.82fr;' +
+    'grid-template-rows:repeat(4,minmax(calc(var(--jk-cf,11px) * 6.4),auto));' +
+    'border-top:1px solid var(--c-border);border-left:1px solid var(--c-border)">' + cells + '</div>';
+}
+
+function _jkTdLabel(t, span, rowspan) {
+  return '<td' + (span ? ' colspan="' + span + '"' : '') + (rowspan ? ' rowspan="' + rowspan + '"' : '') +
+    ' style="border:1px solid var(--c-border);padding:4px 6px;color:var(--c-gold);text-align:center;white-space:nowrap;width:46px">' + t + '</td>';
+}
+function _jkTdVal(t, span, align) {
+  return '<td' + (span ? ' colspan="' + span + '"' : '') + ' style="border:1px solid var(--c-border);padding:4px 6px;' +
+    'text-align:' + (align || 'center') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + t + '</td>';
+}
+
+function _jkInfoTableHtml(chart) {
+  const tdL = _jkTdLabel, tdV = _jkTdVal, sp = wxSpan;
+  return '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;margin:2px 0">' +
+    '<tr>' + tdL('日期') + tdV(chart.dateFull || '', 4) + '</tr>' +
+    '<tr>' + tdL('节气') + tdV(chart.termStr || '', 4) + '</tr>' +
+    '<tr>' + tdL('四柱', 0, 2) + tdV('年柱') + tdV('月柱') + tdV('日柱') + tdV('时柱') + '</tr>' +
+    '<tr>' + (chart.siZhu || []).map(g => tdV(sp(g[0]) + sp(g[1]))).join('') + '</tr>' +
+    '<tr>' + tdL('空亡') + (chart.kong4 || []).map(k => tdV(sp(k))).join('') + '</tr>' +
+    '<tr>' + tdL('日空') + tdV(sp(chart.kong4 ? chart.kong4[2] : '')) +
+            tdL('四大空亡') + tdV((chart.shensha && chart.shensha.sish ? sp(chart.shensha.sish) : '无') + (chart.shensha && chart.shensha.sish ? '　四空' : ''), 2) + '</tr>' +
+    '</table>';
+}
+
+function _jkInputAreaHtml(chart, curIdx) {
+  const optStyle = 'margin:0 0 0 2px;width:12px;height:12px;flex:none;accent-color:var(--c-theme);vertical-align:middle';
+  const labStyle = 'display:inline-flex;align-items:center;gap:1px;font-size:inherit;color:var(--c-text);cursor:pointer;white-space:nowrap';
+  const radio = (on, txt, patch, name) =>
+    '<label style="' + labStyle + '"><input type="radio" name="' + (name || 'jkr') + '"' + (on ? ' checked' : '') +
+    ' data-jk-set="' + patch + '" style="' + optStyle + '">' + txt + '</label>';
+  const checkbox = (on, txt, patch) =>
+    '<label style="' + labStyle + '"><input type="checkbox"' + (on ? ' checked' : '') +
+    ' data-jk-set="' + patch + '" style="' + optStyle + '">' + txt + '</label>';
+  const dfSel = '<select id="jkDifen" style="' + _JK_SEL_STYLE + '">' +
+    QM.ZHI.map(function(z,i){ return '<option value="' + i + '"' + (i === curIdx ? ' selected' : '') + '>' +
+      (_jkDfType === 2 ? (i + 1) : z) + '</option>'; }).join('') + '</select>';
+  const jzSel = '<select id="jkJiangZhi" style="' + _JK_SEL_STYLE + '">' +
+    QM.ZHI.map(function(z,i){ const cur = (_jkJiangZhi >= 0) ? _jkJiangZhi : chart.yueJiangIdx;
+      return '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + z + '</option>'; }).join('') + '</select>';
+  // 贵人求法两套口诀只在【甲日】有别(甲日昼贵丑/未互换), 其余日干完全相同 —— 明示提示
+  const isJiaDay = (chart.siZhu[2] || '').charAt(0) === '甲';
+  const grHint = isJiaDay ? '甲日·两法互换' : '本日' + (chart.siZhu[2] || '').charAt(0) + '·两法同';
+  const inLab = t => '<span style="color:var(--c-gold);white-space:nowrap;margin-right:4px">' + t + '</span>';
+  const grp = (label, body) => '<span style="display:inline-flex;align-items:center;gap:4px;' +
+    'white-space:nowrap">' + (label ? inLab(label) : '') + body + '</span>';
+  return '<div style="display:flex;flex-wrap:wrap;align-items:center;' +
+    'gap:8px 18px;padding:9px 10px;margin:8px 0 2px;' +
+    'border:1px solid var(--c-border);border-radius:6px;' +
+    'font-size:var(--jk-if,12px)">' +
+      grp('地分', dfSel + checkbox(_jkDfType === 2, '报数', 'difenType:' + (_jkDfType === 2 ? 1 : 2))) +
+      grp('月将', jzSel) +
+      grp('换将', radio(_jkJiang === 1, '交节', 'jiang:1', 'jkj') + radio(_jkJiang === 0, '中气', 'jiang:0', 'jkj')) +
+      grp('贵神', radio(_jkDayNight === 0, '卯酉区分', 'dayNight:0', 'jkdn') +
+                 radio(_jkDayNight === 1, '白天', 'dayNight:1', 'jkdn') +
+                 radio(_jkDayNight === 2, '夜晚', 'dayNight:2', 'jkdn')) +
+      grp('贵人', radio(_jkGuiren === 1, '甲戊庚牛羊', 'guiren:1', 'jkgr') +
+                 radio(_jkGuiren === 2, '甲羊戊庚牛', 'guiren:2', 'jkgr') +
+                 '<span style="font-size:0.9em;color:var(--c-text-4)">' + grHint + '</span>') +
+    '</div>';
+}
+
+function _renderJinKouPanel(div) {
+  try {
+    const chart = jinkoujueChart(_jkOpts());
+    if (!chart) throw new Error('起课失败');
+    div.innerHTML = _jkInfoTableHtml(chart) + _jkInputAreaHtml(chart, chart.cur.difenIdx) + _jkGridCellsHtml(chart) +
+      '<div id="jkInfo" style="margin-top:7px;border:1px solid var(--c-border);border-radius:4px;padding:8px 10px">' +
+      _jkInfoHtml(chart) +
+      _jkAdvHtml(_jkOpts(), chart) +
+      _jkAdvNumSection(_jkOpts()) +
+      '</div>';
+    div.style.display = 'block';
+  } catch (e) {
+    div.innerHTML = '<div style="color:red;padding:8px">金口诀错误: ' + (e && e.message) + '</div>';
+    div.style.display = 'block';
+  }
+}
+
 function toggleJinKouJue(noScroll) {
   if (consumeXnLongPress()) return;   // 长按已弹说明, 不再切换
   let div = document.getElementById('jinkoujueDIV');
@@ -220,127 +342,10 @@ function toggleJinKouJue(noScroll) {
   }
   _bindJinKouDelegate(div);
   _jkShow = true; syncToggleBtns();
-  try {
-    const chart = jinkoujueChart(_jkOpts());
-    if (!chart) throw new Error('起课失败');
-    const wx = { 水:'wx-shui', 木:'wx-mu', 火:'wx-huo', 土:'wx-tu', 金:'wx-jin' };
-    const col = n => wx[JK_WX_NAME[n]] || '';
-    const wsc = { '旺':'var(--wx-huo)', '相':'var(--wx-mu)', '休':'var(--c-text-3)', '囚':'var(--c-text-3)', '死':'var(--c-text-4)' };
-      const curIdx = chart.cur.difenIdx;
-
-    // 单宫: 只列 干支 / 旺衰 / 用 —— 不显神名(贵神将神名删去)。
-    // 四行的干支同处一列, 旺衰同处一列, 与中宫的排法一致
-    const one = (h) => {
-      const isCur = h.difenIdx === curIdx;
-      const u = n => h.yongwei === n ? '<span style="color:var(--wx-huo);font-weight:bold">用</span>' : '';
-      // 干支右对齐 —— 单字与双字末字对齐(人元的"癸"与贵神的"卯"同尾)
-      // 行高按字号自适应(格子随网格收窄后, 写死 23px 会竖溢)
-      // 列宽留出"用"标记的位置: 52% + 20% 之后余下约 28% 给标记, 不再挤爆
-      const line = (a, ws, mk) => '<div style="display:flex;align-items:baseline;white-space:nowrap;height:1.42em;gap:3px">' +
-        '<span style="flex:0 0 52%;overflow:hidden;text-align:right">' + a + '</span>' +
-        '<span style="flex:0 0 20%;color:' + (wsc[ws] || 'var(--c-text-3)') + '">' + ws + '</span>' +
-        '<span style="flex:0 0 auto">' + (mk || '') + '</span></div>';
-      return '<div data-jk="' + h.difenIdx + '"' +
-        ' class="jk-cell' + (isCur ? ' jk-sel' : '') + '"' +
-        ' style="cursor:pointer;box-sizing:border-box;padding:3px 2px 2px;font-size:var(--jk-cf,11px);line-height:1.25;overflow:hidden;' +
-        'border-right:1px solid var(--c-border);border-bottom:1px solid var(--c-border)">' +
-        line('<span class="' + col(h.renWx) + '">' + h.renYuan + '</span>', h.renWs, '') +
-        line(wxSpan(h.guiGanZhi), h.guiWs, u(2)) +
-        line(wxSpan(h.jiangGanZhi), h.jiangWs, u(3)) +
-        line('<span class="' + col(JK_ZHI_WX[h.difenIdx]) + '">' + h.difenZhi + '</span>', h.difenWs, '') +
-        '</div>';
-    };
-    // 十二宫按地支方位：上南下北·左东右西
-    const order = [5,6,7,8, 4,-1,9, 3,-2,10, 2,1,0,11];
-    const byIdx = {}; chart.houses.forEach(h => { byIdx[h.difenIdx] = h; });
-    let cells = '';
-    for (const k of order) {
-      if (k < 0) {
-        // -1 生成中宫(跨 2x2); -2 只是占位标记, 不生成元素
-        // —— 早先两个负值都进了这个分支, 页面上出现两个 #jkCenter 叠在一起
-        if (k === -1) {
-          cells += '<div id="jkCenter" style="grid-row:2/4;grid-column:2/4;overflow:hidden;' +
-            'border-right:1px solid var(--c-border);border-bottom:1px solid var(--c-border)">' + _jkCenter(chart) + '</div>';
-        }
-      } else { cells += one(byIdx[k]); }
-    }
-    // ── 辅助：原生选项控件(同顶栏) / 表格单元格 / 下拉样式 / 信息栏 ──
-    const optStyle = 'margin:0 0 0 2px;width:12px;height:12px;flex:none;accent-color:var(--c-theme);vertical-align:middle';
-    const labStyle = 'display:inline-flex;align-items:center;gap:1px;font-size:inherit;color:var(--c-text);cursor:pointer;white-space:nowrap';
-    const selStyle = 'margin-left:6px;border:1px solid var(--c-border);border-radius:6px;padding:2px 4px;font-size:inherit;color:var(--c-text);' +
-      'background:var(--c-bg);outline:none;text-align:center;text-align-last:center;-webkit-appearance:none;appearance:none;cursor:pointer;min-width:44px';
-    const radio = (on, txt, patch, name) =>
-      '<label style="' + labStyle + '"><input type="radio" name="' + (name || 'jkr') + '"' + (on ? ' checked' : '') +
-      ' data-jk-set="' + patch + '" style="' + optStyle + '">' + txt + '</label>';
-    const checkbox = (on, txt, patch) =>
-      '<label style="' + labStyle + '"><input type="checkbox"' + (on ? ' checked' : '') +
-      ' data-jk-set="' + patch + '" style="' + optStyle + '">' + txt + '</label>';
-    const tdL = (t, span, rowspan) => '<td' + (span ? ' colspan="' + span + '"' : '') + (rowspan ? ' rowspan="' + rowspan + '"' : '') +
-      ' style="border:1px solid var(--c-border);padding:4px 6px;color:var(--c-gold);text-align:center;white-space:nowrap;width:46px">' + t + '</td>';
-    const tdV = (t, span, align) => '<td' + (span ? ' colspan="' + span + '"' : '') + ' style="border:1px solid var(--c-border);padding:4px 6px;' +
-      'text-align:' + (align || 'center') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + t + '</td>';
-    const sp = wxSpan;
-    const infoTbl = '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;margin:2px 0">' +
-      '<tr>' + tdL('日期') + tdV(chart.dateFull || '', 4) + '</tr>' +
-      '<tr>' + tdL('节气') + tdV(chart.termStr || '', 4) + '</tr>' +
-      '<tr>' + tdL('四柱', 0, 2) + tdV('年柱') + tdV('月柱') + tdV('日柱') + tdV('时柱') + '</tr>' +
-      '<tr>' + (chart.siZhu || []).map(g => tdV(sp(g[0]) + sp(g[1]))).join('') + '</tr>' +
-      '<tr>' + tdL('空亡') + (chart.kong4 || []).map(k => tdV(sp(k))).join('') + '</tr>' +
-      '<tr>' + tdL('日空') + tdV(sp(chart.kong4 ? chart.kong4[2] : '')) +
-              tdL('四大空亡') + tdV((chart.shensha && chart.shensha.sish ? sp(chart.shensha.sish) : '无') + (chart.shensha && chart.shensha.sish ? '　四空' : ''), 2) + '</tr>' +
-      '</table>';
-
-    // ── 输入区：与信息栏同一套表格样式 ──
-    const dfSel = '<select id="jkDifen" style="' + selStyle + '">' +
-      QM.ZHI.map(function(z,i){ return '<option value="' + i + '"' + (i === curIdx ? ' selected' : '') + '>' +
-        (_jkDfType === 2 ? (i + 1) : z) + '</option>'; }).join('') + '</select>';
-    const jzSel = '<select id="jkJiangZhi" style="' + selStyle + '">' +
-      QM.ZHI.map(function(z,i){ const cur = (_jkJiangZhi >= 0) ? _jkJiangZhi : chart.yueJiangIdx;
-        return '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + z + '</option>'; }).join('') + '</select>';
-    // 两行: 首行三组用表格列; 次行两组改用 flex 均分, 使标签与选项紧贴(表格列做不到)
-    // 贵人求法两套口诀只在【甲日】有别(甲日昼贵丑/未互换), 其余日干完全相同 —— 不说明会很费解
-    const isJiaDay = (chart.siZhu[2] || '').charAt(0) === '甲';
-    const grHint = isJiaDay ? '甲日·两法互换' : '本日' + (chart.siZhu[2] || '').charAt(0) + '·两法同';
-    const inLab = t => '<span style="color:var(--c-gold);white-space:nowrap;margin-right:4px">' + t + '</span>';
-    // 输入区: 流式布局 —— 每组是独立小块, 浏览器按可用宽度自动排列换行,
-    // 组内标签与控件紧贴, 组间均留统一间距, 窄屏自然折行而不裁切
-    const grp = (label, body) => '<span style="display:inline-flex;align-items:center;gap:4px;' +
-      'white-space:nowrap">' + (label ? inLab(label) : '') + body + '</span>';
-    const inputArea = '<div style="display:flex;flex-wrap:wrap;align-items:center;' +
-      'gap:8px 18px;padding:9px 10px;margin:8px 0 2px;' +
-      'border:1px solid var(--c-border);border-radius:6px;' +
-      'font-size:var(--jk-if,12px)">' +
-        grp('地分', dfSel + checkbox(_jkDfType === 2, '报数', 'difenType:' + (_jkDfType === 2 ? 1 : 2))) +
-        grp('月将', jzSel) +
-        grp('换将', radio(_jkJiang === 1, '交节', 'jiang:1', 'jkj') + radio(_jkJiang === 0, '中气', 'jiang:0', 'jkj')) +
-        grp('贵神', radio(_jkDayNight === 0, '卯酉区分', 'dayNight:0', 'jkdn') +
-                   radio(_jkDayNight === 1, '白天', 'dayNight:1', 'jkdn') +
-                   radio(_jkDayNight === 2, '夜晚', 'dayNight:2', 'jkdn')) +
-        grp('贵人', radio(_jkGuiren === 1, '甲戊庚牛羊', 'guiren:1', 'jkgr') +
-                   radio(_jkGuiren === 2, '甲羊戊庚牛', 'guiren:2', 'jkgr') +
-                   '<span style="font-size:0.9em;color:var(--c-text-4)">' + grHint + '</span>') +
-      '</div>';
-    // 连体宫格：容器只补左上两条边，格子各带右下两条边
-    div.innerHTML = infoTbl + inputArea +
-      // 外圈(第1/4列行)收窄, 中间(第2/3列行)放宽 —— 十二宫变小, 中宫随之变大
-      // min-height 按字号给足 —— 否则窄屏下网格被压扁, 十二宫四行放不下
-      '<div style="display:grid;gap:0;' +
-      'grid-template-columns:0.82fr 1.18fr 1.18fr 0.82fr;' +
-      'grid-template-rows:repeat(4,minmax(calc(var(--jk-cf,11px) * 6.4),auto));' +
-      'border-top:1px solid var(--c-border);border-left:1px solid var(--c-border)">' + cells + '</div>' +
-      '<div id="jkInfo" style="margin-top:7px;border:1px solid var(--c-border);border-radius:4px;padding:8px 10px">' +
-      _jkInfoHtml(chart) +
-      _jkAdvHtml(_jkOpts(), chart) +
-      _jkAdvNumHtml(_jkOpts()) +
-      '</div>';
-    div.style.display = 'block';
-    if (!noScroll) {
-      playSoftFadeIn(div, 10, 240);
-      setTimeout(() => { const r = document.getElementById('jinkoujueDIV'); if (r) r.scrollIntoView({ behavior:'smooth', block:'start' }); }, 120);
-    }
-  } catch (e) {
-    div.innerHTML = '<div style="color:red;padding:8px">金口诀错误: ' + (e && e.message) + '</div>';
-    div.style.display = 'block';
+  _renderJinKouPanel(div);
+  if (!noScroll) {
+    playSoftFadeIn(div, 10, 240);
+    setTimeout(() => { const r = document.getElementById('jinkoujueDIV'); if (r) r.scrollIntoView({ behavior:'smooth', block:'start' }); }, 120);
   }
 }
 /* 报数输入: 只重绘起法区, 避免整盘重排导致输入框失焦 */
@@ -468,12 +473,14 @@ function _jkAdvNumHtml(opt) {
     (n ? 'value="' + n + '" ' : '') + 'placeholder="报数" ' +
     'style="width:62px;background:var(--c-btn-gray);color:var(--c-text);border:1px solid var(--c-border);' +
     'border-radius:5px;padding:2px 6px;font-size:.95em;text-align:center">';
-  return '<div id="jkAdvNum" style="margin-top:7px">' +
-    '<div style="display:flex;align-items:baseline;gap:6px;margin-bottom:3px">' +
+  return '<div style="display:flex;align-items:baseline;gap:6px;margin-bottom:3px">' +
       '<b style="color:var(--c-gold);font-size:.95em">先起法</b>' +
       '<span style="color:var(--c-text-4);font-size:.8em">报数反推地分（1 子 / 2 丑 …）</span>' + inp +
     '</div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:4px">' + (rows || '<span style="color:var(--c-text-4);font-size:.85em">输入报数后显示结果</span>') + '</div></div>';
+    '<div style="display:flex;flex-wrap:wrap;gap:4px">' + (rows || '<span style="color:var(--c-text-4);font-size:.85em">输入报数后显示结果</span>') + '</div>';
+}
+function _jkAdvNumSection(opt) {
+  return '<div id="jkAdvNum" style="margin-top:7px">' + _jkAdvNumHtml(opt) + '</div>';
 }
 
 

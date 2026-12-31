@@ -81,6 +81,13 @@ test('金口诀面板: 点宫/报数局部刷新保持节点引用, radio 委托
   assert.equal(w.document.activeElement, numInpAfter, '重绘后焦点已手动恢复到新输入框(原防失焦机制)');
   assert.ok(w.document.getElementById('jkAdvNum').innerHTML.includes('人元法'), '报数 15 起出人元法结果');
 
+  // 防双层同名 ID 嵌套回归: 初始/报数后/点选宫后 #jkAdvNum 恒为单层且 DOM 全局唯一
+  assert.equal(w.document.querySelectorAll('[id="jkAdvNum"]').length, 1, '报数后全文档仅一个 id=jkAdvNum(无嵌套同名节点)');
+  assert.equal(w.document.getElementById('jkAdvNum').querySelector('[id="jkAdvNum"]'), null, '#jkAdvNum 内部不再嵌套同名子节点');
+  w.document.querySelector('#jinkoujueDIV [data-jk="7"]').click();
+  await sleep(30);
+  assert.equal(w.document.querySelectorAll('[id="jkAdvNum"]').length, 1, '点选宫位局部刷新后 id=jkAdvNum 依然全局唯一');
+
   // 3. 切到不支持金口诀的盘型(穿壬=5): 面板节点原地移除且不留 window._jkShow
   w.__debug.setPanType(5);
   assert.equal(w.document.getElementById('jinkoujueDIV'), null, '切穿壬盘后金口诀面板已原地移除');
@@ -90,4 +97,11 @@ test('金口诀面板: 点宫/报数局部刷新保持节点引用, radio 委托
   assert.equal(w.localStorage.getItem('qimen_errlog'), null, '全流程零内部错误日志');
 
   w.close();
+});
+
+test('jinkou-panel 结构守护: toggleJinKouJue 拆分后函数体不超过 45 行(不回流超长函数)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'qimen_app/js/ui/jinkou-panel.js'), 'utf8');
+  const m = /function toggleJinKouJue\(noScroll\) \{[\s\S]*?\n\}/.exec(src);
+  assert.ok(m, '找到 toggleJinKouJue 定义');
+  assert.ok(m[0].split('\n').length <= 45, `toggleJinKouJue 函数体 ${m[0].split('\n').length} 行应 <= 45`);
 });
