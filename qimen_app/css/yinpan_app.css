@@ -999,7 +999,8 @@ body{ padding-top: var(--topbar-h) !important; }
 @media (max-width:1099px){
   body #mainDIV{
     box-sizing:border-box;
-    margin:10px 6px 12px;
+    width:calc(100% - 12px);
+    margin:10px auto 12px;
     padding:2px 8px 10px !important;
     /* 静态青金渐变镶边(padding-box/border-box 双背景, 零动画开销) + 内部纯玉底 */
     border:1.5px solid transparent;
