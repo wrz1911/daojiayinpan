@@ -276,8 +276,8 @@ function _renderHistorySheet(isRefresh = false) {
         '<path d="M24 14 A10 10 0 0 1 24 34 A5 5 0 0 1 24 24 A5 5 0 0 0 24 14 Z" fill="#0db5a6" opacity="0.85"/>' +
         '<circle cx="24" cy="19" r="1.8" fill="#0db5a6"/><circle cx="24" cy="29" r="1.8" fill="#f6f3ec"/></svg>';
       bodyHtml += '<div class="sheet-empty" style="padding:24px 18px 28px;text-align:center">' + svg +
-        '<div style="font-size:14px;font-weight:600;color:var(--c-text-2);margin-bottom:6px">暂无记录</div>' +
-        '<div style="font-size:12px;color:var(--c-text-4);line-height:1.6">' + tip + '</div></div>';
+        '<div style="font-size:14px;font-weight:600;color:var(--c-text-2);margin-bottom:6px;text-align:center">暂无记录</div>' +
+        '<div style="font-size:12px;color:var(--c-text-4);line-height:1.6;text-align:center">' + tip + '</div></div>';
     } else {
       bodyHtml += '<div style="padding:2px 16px 0;font-size:11px;color:var(--c-text-5);text-align:center">点击记录加载排盘</div>';
       bodyHtml += '<div id="sheetHistoryList" style="padding:0 16px">';
