@@ -925,6 +925,17 @@ body.mode-mingli #mainDIV{ overflow: visible }
 ::view-transition-old(pan-type-pill){ animation:150ms ease-out both ui-vt-out; mix-blend-mode:normal; }
 ::view-transition-new(pan-type-pill){ animation:180ms ease-in both ui-vt-in; mix-blend-mode:normal; }
 
+/* 太极恒驻中宫: 时/刻/心盘切盘时把主盘中宫太极提取为独立过渡组(精确锁定唯一 <td> 不重名),
+   周围八宫随 root 平滑更替时中宫太极原地稳坐不散, 呈现「太极居中不动、八宫飞布流转」的道家意象 */
+body.mode-shi #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2),
+body.mode-ke #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2),
+body.mode-xin #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2){
+  view-transition-name:taiji-core;
+}
+::view-transition-group(taiji-core){ animation-duration:240ms; animation-timing-function:cubic-bezier(0.22, 1, 0.36, 1); }
+::view-transition-old(taiji-core){ animation:none; mix-blend-mode:normal; }
+::view-transition-new(taiji-core){ animation:none; mix-blend-mode:normal; }
+
 /* 2. 整体页面绸缎底色: 浅色温润浅青玉织锦底(金线祥云与星宿在此底色上清晰显现); 深色玄青星夜 */
 html{ background:linear-gradient(140deg, #c4ece3 0%, #d9efe6 30%, #f3e2bf 64%, #bde7e1 100%) fixed; }
 @media (prefers-color-scheme: dark){
@@ -1312,6 +1323,7 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 @media (prefers-reduced-motion: reduce){
   ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(pan-type-pill),
   ::view-transition-old(pan-type-pill), ::view-transition-new(pan-type-pill),
+  ::view-transition-group(taiji-core), ::view-transition-old(taiji-core), ::view-transition-new(taiji-core),
   #aboutDlg > div, #xpEditorCard, #xpJuSelect > div, #jkHelpDlg > div, #xnHelpDlg > div,
   #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::after,
   #panWrap > #content table#pan tr:nth-child(2) > td:nth-child(2)::before,
