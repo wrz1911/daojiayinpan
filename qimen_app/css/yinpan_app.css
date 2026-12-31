@@ -979,12 +979,12 @@ body{
     border-radius:14px;
     box-shadow:0 8px 28px rgba(10,130,120,0.12);
   }
-  /* 时间选择器去独立卡片框, 化作玉牌抬头区, 底部一条细格线与表头自然相连 */
+  /* 时间选择器去独立卡片框, 化作玉牌抬头区; 分隔线由内部 .form-row 自带底线承担, 不另加底线避免双横线夹缝 */
   .form-card{
     background:transparent !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
-    border:none !important; border-bottom:1px solid color-mix(in srgb, var(--c-theme) 16%, var(--c-border)) !important;
+    border:none !important;
     border-radius:0 !important; box-shadow:none !important;
-    margin:0 !important; padding:6px 0 8px !important;
+    margin:0 !important; padding:5px 0 0 !important;
   }
   #panWrap > #panHead{
     margin:0 0 8px !important; background:transparent !important;
@@ -1166,9 +1166,12 @@ body{
 /* 弹窗玻璃拟态: 遮罩带青玉冷调柔雾(blur 背景虚化), 卡片半透磨砂透出光影; 压过 JS 内联 background */
 #aboutDlg, #jkHelpDlg, #xnHelpDlg, #xpOverlay, #xpJuSelect,
 body > div:has(div[id^="palace_tab_"][id$="_tabs"]){
+  /* 遮罩层级统一高于顶栏(1000)与底栏(9999), 保证打开任何弹窗时全屏柔焦虚化、无局部裸露 */
+  z-index:10005 !important;
   background-color:rgba(7, 32, 38, 0.42) !important;
   backdrop-filter:blur(9px) saturate(1.15); -webkit-backdrop-filter:blur(9px) saturate(1.15);
 }
+#xpJuSelect{ z-index:10006 !important; } /* 坤2局数窗可从心盘编辑器内唤起, 再高一档叠在编辑器之上 */
 @media (prefers-color-scheme: dark){
   #aboutDlg, #jkHelpDlg, #xnHelpDlg, #xpOverlay, #xpJuSelect,
   body > div:has(div[id^="palace_tab_"][id$="_tabs"]){ background-color:rgba(3, 12, 22, 0.58) !important; }
@@ -1209,6 +1212,40 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 }
 #sheetOverlay{
   backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+}
+
+/* 专题盘(穿壬)与副盘(移星换斗/向角度选局)及面板输入框一致性协调 */
+/* 穿壬九宫外层为 .cr-grid-wrap: 补主盘同款青金细铜框(不覆盖穿壬宫格自身背景, 保留可能的标记底色) */
+#panWrap .cr-grid-wrap table#pan{
+  border:2px solid color-mix(in srgb, var(--c-theme) 68%, rgba(222,173,104,0.85)) !important;
+  box-shadow:0 0 0 1px rgba(222,173,104,0.40) !important;
+}
+@media (prefers-color-scheme: dark){
+  #panWrap .cr-grid-wrap table#pan{
+    border-color:rgba(23,201,184,0.72) !important;
+    box-shadow:0 0 0 1px rgba(222,173,104,0.32) !important;
+  }
+}
+/* 副盘外层也是 <div id="content">: 清掉原 CSS #content 残留的 1px 白灰外框与 -1px margin, 换细一号青金框与纯净玉底 */
+#yixinghuandouDIV #content, #xiangjuDIV #content{
+  padding:0 !important; margin-top:0 !important; border:none !important;
+  background:transparent !important; box-shadow:none !important;
+}
+#yixinghuandouDIV table#pan, #xiangjuDIV table#pan{
+  border:1.5px solid color-mix(in srgb, var(--c-theme) 55%, rgba(222,173,104,0.7)) !important;
+  box-shadow:none !important;
+}
+#yixinghuandouDIV table#pan td[id^="gong"], #xiangjuDIV table#pan td[id^="gong"]{
+  background-color:var(--c-bg);
+  border-color:color-mix(in srgb, var(--c-theme) 14%, rgba(205,190,160,0.6));
+}
+/* 穿壬/命理面板内的下拉框与输入框统一为精致细青边小圆角(压过内联样式, 不碰文字颜色) */
+#crInputs select, #mlInputs select, #mlInputs input{
+  border:1px solid color-mix(in srgb, var(--c-theme) 28%, var(--c-border)) !important;
+  border-radius:7px !important;
+  background:color-mix(in srgb, var(--c-bg) 96%, var(--c-theme-bg)) !important;
+  padding:2px 6px !important;
+  box-shadow:none !important;
 }
 
 /* 11. 减少动态效果无障碍降级 */
