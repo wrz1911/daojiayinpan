@@ -1006,7 +1006,7 @@ body{ padding-top: var(--topbar-h) !important; }
 /* 窄屏暗干与宫内字分层(纯 padding 不动列宽与 waipan 位置, 不改颜色值) */
 @media (max-width:600px){
   body{ padding-bottom:calc(var(--bottombar-h) + 18px) !important; }
-  #panWrap #content td.yinGan{ font-size:12.5px !important; }
+  #panWrap #content td.yinGan{ font-size:var(--pan-fs-sm) !important; line-height:var(--pan-lh-sm) !important; }
   #panWrap #content #yinGan4, #panWrap #content #yinGan3, #panWrap #content #yinGan8{ padding-right:4.5px !important; }
   #panWrap #content #yinGan2, #panWrap #content #yinGan7, #panWrap #content #yinGan6{ padding-left:4.5px !important; }
 }

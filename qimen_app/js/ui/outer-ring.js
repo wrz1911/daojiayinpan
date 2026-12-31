@@ -48,6 +48,7 @@ export function updateXuanNv4Map(palaces, isYin) { _xn4Map = buildXuanNv4Map(pal
 
 export function resetOuterStates() {
   _tmdhShow = false; _shenShow = 0; _stateShowing = false; _xnShow = false;
+  _clearYgCsRuby();
 }
 
 export function consumeXnLongPress() {
@@ -72,6 +73,8 @@ export function syncToggleBtns() {
     btnJinKou: !!(_deps.getJinKouOpen && _deps.getJinKouOpen())
   };
   for (const id in on) { const el = document.getElementById(id); if (el) el.classList.toggle('on', on[id]); }
+  // 外圈(天门地户/神将/玄女/移星换斗)切换可能改变外圈行高或引干纵向位置, 长生开启时同步刷新引干头顶注音(幂等不重播动画)
+  if (_stateShowing) _renderYgCsRuby();
 }
 
 export function showYixing() {
@@ -459,8 +462,86 @@ function _renderAllCsRuby() {
   }
 }
 
+/* 外盘引干(暗干 anGan / .yinGan)的长生状态注音:
+   引干本是各宫飞布的天干, 自有四害(盘内 anGanColor 已排)与长生 —— 按它所在宫 g 的定支(_palaceBranch)查每个引干天干
+   的长生并取标准一字简写, 用独立页面级浮层 #ygCsLayer 悬在引干字正上方(像拼音, 不动 yinGan 的 DOM 内部结构与四害 span)。 */
+const YIN_CS_GONGS = [1, 2, 3, 4, 6, 7, 8, 9];
+let _yg1PadSaved = null; // 底部引干为腾注音空间临时加大的 paddingTop 原值(关闭时还原)
+
+function _clearYgCsRuby() {
+  const layer = document.getElementById('ygCsLayer');
+  if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
+  if (_yg1PadSaved !== null) {
+    const y1 = document.getElementById('yinGan1');
+    if (y1) y1.style.paddingTop = _yg1PadSaved;
+    _yg1PadSaved = null;
+  }
+}
+
+function _renderYgCsRuby() {
+  if (!_stateShowing || typeof document === 'undefined' || !document.body) { _clearYgCsRuby(); return; }
+  const pals = _palaces();
+  if (!pals) { _clearYgCsRuby(); return; }
+  const sx = window.pageXOffset || (document.documentElement && document.documentElement.scrollLeft) || 0;
+  const sy = window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0;
+
+  // 底部引干 yinGan1 头顶紧贴宫格底框线: 开启长生时先恢复原 padding 再按需临时下移, 让注音干净落在字正上方且不压宫框线
+  const y1 = document.getElementById('yinGan1');
+  if (y1) {
+    if (_yg1PadSaved === null) _yg1PadSaved = y1.style.paddingTop || '';
+    y1.style.paddingTop = _yg1PadSaved;
+    const r1 = _measureStemCharRects(y1, 1)[0];
+    const panEl = document.getElementById('pan');
+    const panB = panEl ? panEl.getBoundingClientRect().bottom : 0;
+    if (panB > 0) {
+      const noteTop = r1.top - 9; // 注音行盒顶(与宫内同一偏移)
+      const minTop = panB + 3;    // 注音行盒顶距宫格底框线至少 3px 净距
+      if (noteTop < minTop) {
+        const curPad = parseFloat(y1.style.paddingTop) || 0;
+        y1.style.paddingTop = (curPad + Math.ceil(minTop - noteTop) + 1) + 'px';
+      }
+    }
+  }
+
+  let layer = document.getElementById('ygCsLayer');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'ygCsLayer';
+    layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:25;overflow:visible';
+    document.body.appendChild(layer);
+  }
+  let html = '';
+  for (const g of YIN_CS_GONGS) {
+    const el = document.getElementById('yinGan' + g);
+    if (!el) continue;
+    // 以屏幕上引干实际显示的天干为准(支持双字暗干/寄干, 滤掉非天干字符)
+    const chars = Array.from(String(el.textContent || '')).filter(ch => CS_STEM_START[ch] !== undefined).slice(0, 2);
+    if (!chars.length) continue;
+    const branch = _palaceBranch(g, pals);
+    const rects = _measureStemCharRects(el, chars.length);
+    const n = Math.min(chars.length, rects.length);
+    const cxs = [], tops = [];
+    for (let k = 0; k < n; k++) {
+      const note = _changshengOneAt(chars[k], branch);
+      if (!note) continue;
+      cxs.push(rects[k].left + rects[k].width * 0.5 + sx);
+      tops.push(rects[k].top + sy);
+    }
+    if (!cxs.length) continue;
+    const anchorX = cxs[0], anchorY = tops[0] - 9;
+    let spans = '';
+    for (let k = 0; k < cxs.length; k++) {
+      const note = _changshengOneAt(chars[k], branch);
+      spans += '<span style="position:absolute;display:inline-block;left:' + (cxs[k] - anchorX).toFixed(2) + 'px;top:0;transform:translateX(-50%);white-space:nowrap">' + note + '</span>';
+    }
+    html += '<div id="stateYg' + g + '" style="position:absolute;left:' + anchorX.toFixed(2) + 'px;top:' + anchorY.toFixed(2) + 'px;' +
+      'width:0;height:10.5px;margin:0;padding:0;overflow:visible;pointer-events:none;font-size:8.5px;line-height:10.5px;color:var(--c-text-3);text-align:left;z-index:1">' + spans + '</div>';
+  }
+  layer.innerHTML = html;
+}
+
 if (typeof window !== 'undefined' && window.addEventListener) {
-  window.addEventListener('resize', () => { if (_stateShowing) _renderAllCsRuby(); }, { passive: true });
+  window.addEventListener('resize', () => { if (_stateShowing) { _renderAllCsRuby(); _renderYgCsRuby(); } }, { passive: true });
 }
 
 export function showState() {
@@ -478,10 +559,12 @@ export function showState() {
       if (st) { st.innerHTML = ''; st.style.cssText = defT; }
       if (sd) { sd.innerHTML = ''; sd.style.cssText = defD; }
     }
+    _clearYgCsRuby();
     return;
   }
   _renderAllCsRuby();
-  // 开启瞬间各宫注音纯 opacity 柔和淡入(playTextFadeIn 自带 prefers-reduced-motion 守卫, 不碰 transform)
+  _renderYgCsRuby();
+  // 开启瞬间各宫与引干注音纯 opacity 柔和淡入(playTextFadeIn 自带 prefers-reduced-motion 守卫, 不碰 transform)
   for (let g = 1; g <= 9; g++) {
     if (g === 5) continue;
     const st = document.getElementById('stateTian' + g);
@@ -489,9 +572,13 @@ export function showState() {
     if (st && st.innerHTML) playTextFadeIn(st, 180);
     if (sd && sd.innerHTML) playTextFadeIn(sd, 180);
   }
+  for (const g of YIN_CS_GONGS) {
+    const yg = document.getElementById('stateYg' + g);
+    if (yg && yg.innerHTML) playTextFadeIn(yg, 180);
+  }
   // 中文字体晚就绪导致字宽微变时幂等重定位一次(不开关状态不闪动)
   if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => { if (_stateShowing) _renderAllCsRuby(); }).catch(() => {});
+    document.fonts.ready.then(() => { if (_stateShowing) { _renderAllCsRuby(); _renderYgCsRuby(); } }).catch(() => {});
   }
 }
 

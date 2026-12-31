@@ -168,6 +168,43 @@ test('长生状态一字注音: 每干一字悬浮字正中央上方, 双干/寄
   w.document.createRange = origRangeCreate;
   outer.resetOuterStates();
 
+  // 3.8 外盘引干(yinGan)长生注音 + 引干字号与宫内同源
+  const cssText = fs.readFileSync(path.join(ROOT, 'qimen_app/css/yinpan_app.css'), 'utf8');
+  const ygRuleIdx = cssText.indexOf('#panWrap #content td.yinGan');
+  assert.ok(ygRuleIdx > 0 && cssText.slice(ygRuleIdx, ygRuleIdx + 110).includes('var(--pan-fs-sm)'), '窄屏引干字号跟随宫内 var(--pan-fs-sm) 而非写死 12.5px');
+
+  // 给真实 #yinGan 节点注入可预测的引干文字(含双字暗干), mock 对应宫地盘干定支
+  const ygSet = { 4: '辛', 9: '己', 1: '壬丙' };
+  for (const [gs, txt] of Object.entries(ygSet)) {
+    const yEl = w.document.getElementById('yinGan' + gs);
+    assert.ok(yEl, '页面存在外圈引干节点 yinGan' + gs);
+    yEl.textContent = txt;
+  }
+  mock.gong1 = { tian: '癸', di: '辛' }; // 坎1 固定子支 z=0, 壬在子=帝旺? 壬在子为帝旺(壬申生顺数:申8生,酉9沐,戌10冠,亥11临,子0旺 -> 旺), 丙在子=胎
+  mock.gong4 = { tian: '丙', di: '丙' }; // 巽4 地盘首干丙(阳)->阳支辰4: 辛在辰4=墓(辛子生逆数:子0生,亥1沐,戌2冠,酉3临,申4? 等等用 expectedOne 精确算)
+  mock.gong9 = { tian: '戊', di: '辛' }; // 离9 固定午支 z=6
+  outer.resetOuterStates();
+  outer.showState();
+
+  const layer = w.document.getElementById('ygCsLayer');
+  assert.ok(layer, '开启长生后生成外圈引干注音浮层 #ygCsLayer');
+  // 坎1 yinGan1 = '壬丙' 地支子(0) -> 壬:expectedOne(壬,0), 丙:expectedOne(丙,0)
+  assert.deepEqual(textCols(w.document.getElementById('stateYg1')), [expectedOne('壬', 0), expectedOne('丙', 0)], '双字引干壬丙各顶自己的一字长生、分两列');
+  // 巽4 yinGan4 = '辛', 定支阳支辰(4) -> expectedOne(辛, 4)
+  assert.deepEqual(textCols(w.document.getElementById('stateYg4')), [expectedOne('辛', 4)], '侧边引干辛按宫4定支(阳支辰)算长生一字');
+  // 离9 yinGan9 = '己', 地支午(6) -> expectedOne(己, 6)
+  assert.deepEqual(textCols(w.document.getElementById('stateYg9')), [expectedOne('己', 6)], '顶部引干己按离9午支算长生一字');
+  assert.equal(w.document.getElementById('stateYg4').style.fontSize, '8.5px', '引干注音与宫内注音同字号 8.5px');
+
+  // 关闭长生后引干注音浮层移除
+  outer.showState();
+  assert.equal(w.document.getElementById('ygCsLayer'), null, '关闭长生后外盘引干注音浮层被移除');
+  // resetOuterStates(切盘/重排) 也清理引干注音
+  outer.showState();
+  assert.ok(w.document.getElementById('ygCsLayer'), '重开引干注音存在');
+  outer.resetOuterStates();
+  assert.equal(w.document.getElementById('ygCsLayer'), null, 'resetOuterStates 同步清理外盘引干注音');
+
   // 4. reduced-motion 下文字照常完整, 零动画; 关闭清空还原
   reduceOn = true;
   animCalls.length = 0;
