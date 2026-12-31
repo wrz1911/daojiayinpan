@@ -932,14 +932,24 @@ body{
   body{ background:linear-gradient(140deg, #0f1b2a 0%, #172436 36%, #271c33 70%, #0f2630 100%) !important; background-attachment:fixed; }
 }
 
-/* 3. 顶栏: 毛玻璃磨砂底 + 现代胶囊分段盘型切换(:has 选中态) */
+/* 3. 顶栏: 背景铺满状态栏与自身, 胶囊由 env(safe-area-inset-top) 推到状态栏下方; 与底栏同色首尾呼应 */
+:root{
+  /* --native-safe-* 由 Android 原生 WindowInsets 注入覆盖(桌面端保持 0px 默认), 派生 --topbar-h/--bottombar-h 单一事实来源 */
+  --native-safe-top: 0px;
+  --native-safe-bottom: 0px;
+  --topbar-h: calc(34px + var(--native-safe-top));
+  --bottombar-h: calc(44px + var(--native-safe-bottom));
+}
+body{ padding-top: var(--topbar-h) !important; }
 #mainDIV{ position:relative; z-index:1; }
 #topBar{
-  /* 与 body 相同的 fixed 视口渐变: 像素级融入绸缎背景消除「白横杠割裂感」, 且渐变本身不透明、下方滚动文字绝不透出 */
-  background:linear-gradient(140deg, #c4ece3 0%, #d9efe6 30%, #f3e2bf 64%, #bde7e1 100%) fixed;
+  background:#d5efe6;
   border-bottom:none;
   box-shadow:none;
-  padding:0 5px; gap:3px; justify-content:center;
+  height:var(--topbar-h) !important;
+  padding:var(--native-safe-top) 5px 0 5px !important;
+  box-sizing:border-box !important;
+  gap:3px; justify-content:center;
 }
 #topBar label{
   position:relative; height:25px; padding:0 9px; border-radius:999px;
@@ -950,7 +960,7 @@ body{
   transition:background .2s ease, color .2s ease, box-shadow .25s ease, transform .15s ease;
 }
 @media (prefers-color-scheme: dark){
-  #topBar{ background:linear-gradient(140deg, #0f1b2a 0%, #172436 36%, #271c33 70%, #0f2630 100%) fixed; }
+  #topBar{ background:#131f2e; }
   #topBar label{ color:var(--c-text-2); background:rgba(23, 32, 48, 0.55); box-shadow:inset 0 0 0 1px rgba(23,201,184,0.16); }
 }
 #topBar label:active{ transform:scale(0.95); }
@@ -981,7 +991,7 @@ body{
   }
   /* 时间选择器去独立卡片框, 化作玉牌抬头区; 分隔线由内部 .form-row 自带底线承担, 不另加底线避免双横线夹缝 */
   .form-card{
-    background:transparent !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+    background:transparent !important; backdrop-filter:none !important;
     border:none !important;
     border-radius:0 !important; box-shadow:none !important;
     margin:0 !important; padding:5px 0 0 !important;
@@ -993,7 +1003,7 @@ body{
 }
 /* 窄屏暗干与宫内字分层(纯 padding 不动列宽与 waipan 位置, 不改颜色值) */
 @media (max-width:600px){
-  body{ padding-bottom:62px !important; }
+  body{ padding-bottom:calc(var(--bottombar-h) + 18px) !important; }
   #panWrap #content td.yinGan{ font-size:12.5px !important; }
   #panWrap #content #yinGan4, #panWrap #content #yinGan3, #panWrap #content #yinGan8{ padding-right:4.5px !important; }
   #panWrap #content #yinGan2, #panWrap #content #yinGan7, #panWrap #content #yinGan6{ padding-left:4.5px !important; }
@@ -1080,7 +1090,6 @@ body{
   content:"";
   position:absolute; inset:1%; border-radius:50%;
   background:conic-gradient(from 0deg, rgba(13,194,179,0.9), rgba(222,173,104,0.95), rgba(13,194,179,0.45), rgba(222,173,104,0.9), rgba(13,194,179,0.9));
-  -webkit-mask:radial-gradient(circle, transparent 70%, #000 72%, #000 77%, transparent 79%);
   mask:radial-gradient(circle, transparent 70%, #000 72%, #000 77%, transparent 79%);
   animation:qm-taiji-spin-rev 20s linear infinite, qm-halo-breathe 5s ease-in-out infinite;
   opacity:0.78; pointer-events:none;
@@ -1104,7 +1113,7 @@ body{
 #Tip{
   display:block; width:100%; box-sizing:border-box;
   margin:8px auto 6px !important; padding:2px 0 !important;
-  background:transparent !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+  background:transparent !important; backdrop-filter:none !important;
   border:none !important; border-radius:0 !important; box-shadow:none !important;
   font-size:11.5px !important; line-height:18px !important; letter-spacing:0.3px;
   color:var(--c-text-3) !important; text-align:center !important;
@@ -1152,9 +1161,18 @@ body{
 
 /* 10. 底栏毛玻璃与弹窗玻璃拟态 */
 #bottomBar{
-  background:var(--c-bg) !important;
-  border-top:1px solid color-mix(in srgb, var(--c-theme) 32%, rgba(222,173,104,0.45)) !important;
-  box-shadow:0 -6px 24px rgba(10,130,120,0.10);
+  position:fixed; bottom:0; left:0; right:0;
+  display:flex; align-items:center; justify-content:space-around;
+  z-index:9999; margin:0 auto; max-width:600px; pointer-events:auto;
+  background:#d5efe6 !important;
+  border-top:1px solid rgba(13,194,179,0.18) !important;
+  box-shadow:none;
+  height:var(--bottombar-h) !important;
+  padding-bottom:var(--native-safe-bottom) !important;
+  box-sizing:border-box !important;
+}
+@media (prefers-color-scheme: dark){
+  #bottomBar{ background:#131f2e !important; border-top-color:rgba(23,201,184,0.18) !important; }
 }
 #bottomBar #barHistoryBtn, #bottomBar #barSaveBtn, #bottomBar #barAboutBtn{ border-radius:8px; padding:4px 8px; transition:transform .15s ease, background .18s ease; }
 #bottomBar #barHistoryBtn:active, #bottomBar #barSaveBtn:active, #bottomBar #barAboutBtn:active{ transform:scale(0.94); }
@@ -1169,7 +1187,7 @@ body > div:has(div[id^="palace_tab_"][id$="_tabs"]){
   /* 遮罩层级统一高于顶栏(1000)与底栏(9999), 保证打开任何弹窗时全屏柔焦虚化、无局部裸露 */
   z-index:10005 !important;
   background-color:rgba(7, 32, 38, 0.42) !important;
-  backdrop-filter:blur(9px) saturate(1.15); -webkit-backdrop-filter:blur(9px) saturate(1.15);
+  backdrop-filter:blur(9px) saturate(1.15);
 }
 #xpJuSelect{ z-index:10006 !important; } /* 坤2局数窗可从心盘编辑器内唤起, 再高一档叠在编辑器之上 */
 @media (prefers-color-scheme: dark){
@@ -1181,7 +1199,7 @@ body > div:has(div[id^="palace_tab_"][id$="_tabs"]){
 #aboutDlg > div, #jkHelpDlg > div, #xnHelpDlg > div, #xpJuSelect > div{
   position:relative; overflow:hidden;
   background:color-mix(in srgb, var(--c-bg) 95%, transparent) !important;
-  backdrop-filter:none; -webkit-backdrop-filter:none;
+  backdrop-filter:none;
   border-radius:16px !important;
   box-shadow:0 24px 64px rgba(0,0,0,0.24), 0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, transparent), 0 0 32px rgba(13,194,179,0.14) !important;
 }
@@ -1189,7 +1207,7 @@ body > div:has(div[id^="palace_tab_"][id$="_tabs"]){
 #xpEditorCard, body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
   position:relative;
   background:color-mix(in srgb, var(--c-bg) 95%, transparent) !important;
-  backdrop-filter:none; -webkit-backdrop-filter:none;
+  backdrop-filter:none;
   border-radius:16px !important;
   box-shadow:0 24px 64px rgba(0,0,0,0.24), 0 0 0 1px color-mix(in srgb, var(--c-theme) 26%, transparent) !important;
 }
@@ -1208,12 +1226,12 @@ body > div:has(> div > div[id^="palace_tab_"][id$="_tabs"]) > div{
 /* 底部抽屉(排盘历史): 去掉大区域滑动时的 backdrop-filter 重模糊开销(改用 97% 玉底), 保留顺滑减速曲线与顶部青金线 */
 #bottomSheet{
   background:color-mix(in srgb, var(--c-bg) 97%, transparent) !important;
-  backdrop-filter:none; -webkit-backdrop-filter:none;
+  backdrop-filter:none;
   transition:transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) !important;
   box-shadow:0 -14px 48px rgba(0,0,0,0.20), 0 -1px 0 rgba(13,194,179,0.45), 0 0 0 1px color-mix(in srgb, var(--c-theme) 22%, rgba(222,173,104,0.3));
 }
 #sheetOverlay{
-  backdrop-filter:none; -webkit-backdrop-filter:none;
+  backdrop-filter:none;
 }
 
 /* 专题盘(穿壬)与副盘(移星换斗/向角度选局)及面板输入框一致性协调 */

@@ -269,6 +269,7 @@ import androidx.core.view.WindowCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private volatile boolean backInFlight = false;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // registerPlugin 必须在 super.onCreate 之前(Bridge 在 super 内创建)
@@ -277,31 +278,35 @@ public class MainActivity extends BridgeActivity {
         // 固定 WebView 字体缩放为 100%
         getBridge().getWebView().getSettings().setTextZoom(100);
 
-        // Capacitor 9 模板默认 edge-to-edge
+        // 全屏 edge-to-edge: WebView 铺满屏幕含状态栏与手势条区域, 由前端 CSS env(safe-area-inset-*) 推出内容安全区
         EdgeToEdge.enable(this);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
-        View root = findViewById(android.R.id.content);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
-            Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(sys.left, sys.top, sys.right, sys.bottom);
-            return WindowInsetsCompat.CONSUMED;
-        });
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+        applyFullBleedInsets();
         applySystemBarAppearance();
 
         // 现代 OnBackPressedDispatcher 接管返回手势/返回键: 优先让 Web 弹窗栈关闭最上层浮层, 无浮层时放行系统默认返回
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                // 防重入: 上一次异步 JS 栈查询尚未返回时忽略连按, 避免并发关掉两层弹窗或重复触发系统默认返回
+                if (backInFlight) return;
                 WebView wv = getBridge() != null ? getBridge().getWebView() : null;
                 if (wv == null) { runSystemDefaultBack(); return; }
-                wv.evaluateJavascript("(window.__uiHandleBack ? window.__uiHandleBack() : false) ? '1' : '0'", value -> {
-                    if (value != null && value.contains("1")) {
-                        // 已关闭一个 Web 内弹窗/抽屉, 本次返回已消费
-                    } else {
-                        runSystemDefaultBack();
-                    }
-                });
+                backInFlight = true;
+                try {
+                    wv.evaluateJavascript("(window.__uiHandleBack ? window.__uiHandleBack() : false) ? '1' : '0'", value -> {
+                        backInFlight = false;
+                        if (value == null || !value.contains("1")) runSystemDefaultBack();
+                    });
+                } catch (Exception e) {
+                    backInFlight = false;
+                    runSystemDefaultBack();
+                }
             }
 
             private void runSystemDefaultBack() {
@@ -310,6 +315,71 @@ public class MainActivity extends BridgeActivity {
                 setEnabled(true);
             }
         });
+    }
+
+    // 实测 DecorView 自身被设置了 paddingTop=状态栏高度(约128px), 导致子级 LinearLayout 被排在 y=128 而非全屏。
+    // 这里对 DecorView 与 content 及其父级容器统一清零 padding, 并将 WindowInsets 原样透传(绝不 CONSUMED),
+    // 让 WebView 铺满全屏且 CSS env(safe-area-inset-top/bottom) 正常生效。
+    private void applyFullBleedInsets() {
+        View content = findViewById(android.R.id.content);
+        if (content == null) return;
+        View decor = getWindow().getDecorView();
+        androidx.core.view.OnApplyWindowInsetsListener passThrough = (v, insets) -> {
+            v.setPadding(0, 0, 0, 0);
+            return insets;
+        };
+        ViewCompat.setFitsSystemWindows(decor, false);
+        ViewCompat.setOnApplyWindowInsetsListener(decor, passThrough);
+        decor.setPadding(0, 0, 0, 0);
+        View p = content;
+        while (p != null && p != decor) {
+            ViewCompat.setFitsSystemWindows(p, false);
+            ViewCompat.setOnApplyWindowInsetsListener(p, passThrough);
+            p.setPadding(0, 0, 0, 0);
+            android.view.ViewParent par = p.getParent();
+            p = (par instanceof View) ? (View) par : null;
+        }
+        // 单独在 content 上监听系统栏真实高度, 换算为 CSS px 注入 <html> CSS 变量(比 env(safe-area-inset-bottom) 更可靠)
+        ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+            Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            injectSafeAreaVars(sys.top, sys.bottom);
+            return insets; // 继续透传给 WebView
+        });
+        ViewCompat.requestApplyInsets(decor);
+    }
+
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applySystemBarAppearance();
+        syncSafeAreaVars();
+    }
+
+    private void syncSafeAreaVars() {
+        View decor = getWindow().getDecorView();
+        WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(decor);
+        if (rootInsets == null) return;
+        Insets sys = rootInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+        injectSafeAreaVars(sys.top, sys.bottom);
+    }
+
+    private void injectSafeAreaVars(int topPx, int bottomPx) {
+        WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        final int topCss = Math.round(topPx / d);
+        final int botCss = Math.round(bottomPx / d);
+        wv.post(() -> wv.evaluateJavascript(
+            "document.documentElement.style.setProperty('--native-safe-top','" + topCss + "px');" +
+            "document.documentElement.style.setProperty('--native-safe-bottom','" + botCss + "px');", null));
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applySystemBarAppearance();
+        applyFullBleedInsets();
     }
 
     private void applySystemBarAppearance() {

@@ -11,7 +11,7 @@ export function renderBottomBar(opts) {
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'bottomBar';
-      bar.style.cssText = 'position:fixed;bottom:0;left:0;right:0;height:44px;background:var(--c-bg);border-top:1px solid var(--c-border);display:flex;align-items:center;justify-content:space-around;z-index:9999;padding-bottom:env(safe-area-inset-bottom,0);max-width:600px;margin:0 auto;pointer-events:auto';
+      // 样式统一交由 CSS #bottomBar 集中管理(现代职责分离: JS 只管挂载与交互, 不拼硬编码 px 内联样式)
       let md = document.getElementById('mainDIV') || document.body;
       if (md) md.appendChild(bar);
     }
