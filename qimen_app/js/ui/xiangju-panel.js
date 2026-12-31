@@ -21,11 +21,20 @@ export function toggleXiangJu(noScroll) {
   return _toggleXiangJu(noScroll);
 }
 
+// 关闭并清空向角度选局副盘: 选局面板挂载在 #result 内(是 #panWrap 的兄弟节点),
+// 切盘只重绘 panWrap 不会带走它, 故切往非山向盘型时必须显式关闭清空, 防止被带到其它盘型界面。
+export function closeXiangJu() {
+  const div = document.getElementById('xiangjuDIV');
+  if (!div) return;
+  div.style.display = 'none';
+  div.innerHTML = '';
+}
+
 function _toggleXiangJu(noScroll){
   let div=document.getElementById('xiangjuDIV');
   if(!div){div=document.createElement('div');div.id='xiangjuDIV';div.style.cssText='margin-top:12px';
     let result=document.getElementById('result');if(result)result.appendChild(div);}
-  if(!noScroll&&div.style.display==='block'){div.style.display='none';div.innerHTML='';return;}
+  if(!noScroll&&div.style.display==='block'){closeXiangJu();return;}
 
   let sxDeg=_xjuDegSaved?parseInt(_xjuDegSaved)||0:parseInt(document.getElementById('selShanXiangDeg').value)||0;if(!_xjuDegSaved)_xjuDegSaved=String(sxDeg);
   let baseYear=new Date().getFullYear();let yearOff=0;let yrRadios=document.getElementsByName('xjuYear');for(let ri=0;ri<yrRadios.length;ri++){if(yrRadios[ri].checked){yearOff=parseInt(yrRadios[ri].value)||0;break;}}let sxYear=baseYear+yearOff;

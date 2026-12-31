@@ -13,7 +13,7 @@ import { createStoragePanel } from './ui/storage-panel.js';
 import { createJinKouPanel } from './ui/jinkou-panel.js';
 import * as _outerRing from './ui/outer-ring.js';
 import { initXinpanPanel, clearXinpan, openXinpanEditor, resetXinpanBg, hasXpBgPalaces, applyXpBgResult, getXpRecord, restoreXp } from './ui/xinpan-panel.js';
-import { toggleXiangJu as _toggleXiangJu, getXju, setXju, clearXjuDegSaved } from './ui/xiangju-panel.js';
+import { toggleXiangJu as _toggleXiangJu, closeXiangJu, getXju, setXju, clearXjuDegSaved } from './ui/xiangju-panel.js';
 import { fixYinGanAlign, scheduleYinGanAlign, shanXiangDegKey } from './ui/grid-align.js';
 import { showAbout } from './ui/about-dialog.js';
 import { renderBottomBar } from './ui/bottom-bar.js';
@@ -105,6 +105,7 @@ function setPanType(t) {
   // 金口诀仅在时盘(1)与心盘(3)可用: 切往其它盘型时原地移除金口诀面板节点并重置其状态,
   // 替代旧的 location.reload() 整页刷新(避免白屏闪烁、丢失已选时间与 sessionStorage 二次跳盘)
   if (t !== 1 && t !== 3) _closeJinKouPanel();
+  if (t !== 4) closeXiangJu(); // 向角度选局副盘仅属山向: 切往其它盘型时关闭清空, 不被 panWrap 兄弟节点残留带走
   panType = t;
   _saveMode = t===1?'shi':t===2?'ke':t===3?'xin':t===4?'shanxiang':t===5?'chuanren':'mingli';
   _renderBottomBar();
@@ -526,7 +527,7 @@ const _storagePanel = createStoragePanel({
   getSaveMode: () => _saveMode,
   getXju, setXju,
   syncReplayState: createReplaySync({ getTime: () => ({ Y, M, D, hr, mn }), getPanType: () => panType, renderPan, getXpRecord, shenFull: SHEN, xingFull: XING, menFull: MEN }),
-  onReplayAuxSync: () => { const jkOpen = _jkPanel && _jkPanel.isOpen(); if (jkOpen) { if (panType === 1) _jkPanel.refresh(); else _closeJinKouPanel(); } const xj = document.getElementById('xiangjuDIV'); if (xj) xj.style.display = 'none'; },
+  onReplayAuxSync: () => { const jkOpen = _jkPanel && _jkPanel.isOpen(); if (jkOpen) { if (panType === 1) _jkPanel.refresh(); else _closeJinKouPanel(); } closeXiangJu(); },
   getMlVals: () => _mlVals,
   setMlVals: (v) => { _mlVals = v; },
   getXpRecord, restoreXp,
@@ -780,19 +781,19 @@ function doChuanRen(){
         let gr=gRectMap[gref];if(!gr)return;
         card.style.position='absolute';
         if(side==='top'){
-          card.style.bottom=(wr2.bottom-gr.top+1)+'px';
+          card.style.bottom=(wr2.bottom-gr.top+6)+'px';
           card.style.left=(gr.left-wr2.left+gr.width/2)+'px';
           card.style.transform='translateX(-50%)';
         } else if(side==='bot'){
-          card.style.top=(gr.bottom-wr2.top+1)+'px';
+          card.style.top=(gr.bottom-wr2.top+6)+'px';
           card.style.left=(gr.left-wr2.left+gr.width/2)+'px';
           card.style.transform='translateX(-50%)';
         } else if(side==='left'){
-          card.style.right=(wr2.right-gr.left+1)+'px';
+          card.style.right=(wr2.right-gr.left+6)+'px';
           card.style.top=(gr.top-wr2.top+gr.height/2)+'px';
           card.style.transform='translateY(-50%)';
         } else if(side==='right'){
-          card.style.left=(gr.right-wr2.left+1)+'px';
+          card.style.left=(gr.right-wr2.left+6)+'px';
           card.style.top=(gr.top-wr2.top+gr.height/2)+'px';
           card.style.transform='translateY(-50%)';
         }

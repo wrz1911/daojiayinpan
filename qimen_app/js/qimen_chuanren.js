@@ -254,7 +254,7 @@ function renderChuanRen(data,containerId) {
   '.cr-czhi{color:var(--c-text)}'+
   '.cr-ckw{color:var(--c-po);font-size:10px}'+
   '.cr-cdu{color:var(--c-text-2);display:flex;flex-direction:column}'+
-  '.cr-hrow{display:flex;flex-direction:row;align-items:center;gap:3px;white-space:nowrap}'+
+  '.cr-hrow{display:flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap}'+
   '.cr-sanchuan{display:flex;justify-content:center;margin-top:40px}'+
   '.cr-sc-tbl{border-collapse:collapse;font-size:14px}'+
   '.cr-sc-tbl td{padding:2px 10px;text-align:center}'+
