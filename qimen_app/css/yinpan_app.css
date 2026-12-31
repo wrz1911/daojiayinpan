@@ -921,6 +921,9 @@ body.mode-mingli #mainDIV{ overflow: visible }
 /* 顶栏选中盘型胶囊共享元素转场(同一时刻 radio 互斥只有一个 :checked, 不会重名冲突):
    切盘时青玉选中胶囊像原生分段控件一样从旧位置滑移到新位置, 同时从 root 快照剥离消除旧胶囊半透明残影 */
 #topBar label:has(input[type=radio]:checked){ view-transition-name:pan-type-pill; }
+#topBar label:has(input[type=radio]:focus-visible){
+  box-shadow:0 0 0 2px #d5efe6, 0 0 0 4px var(--c-theme), 0 3px 12px rgba(13,194,179,0.35);
+}
 ::view-transition-group(pan-type-pill){ animation-duration:240ms; animation-timing-function:cubic-bezier(0.22, 1, 0.36, 1); }
 ::view-transition-old(pan-type-pill){ animation:150ms ease-out both ui-vt-out; mix-blend-mode:normal; }
 ::view-transition-new(pan-type-pill){ animation:180ms ease-in both ui-vt-in; mix-blend-mode:normal; }

@@ -40,3 +40,46 @@ test('toast: 非 DOM 安全跳过, DOM 下 role/aria-live 属性正确且纯文�
     dom.window.close();
   }
 });
+
+test('保存事项输入框: Enter 直接保存, 中文输入法 isComposing/keyCode 229 选字回车不误存', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { JSDOM, VirtualConsole } = await import('jsdom');
+  const root = path.resolve(process.cwd());
+  const html = fs.readFileSync(path.join(root, 'qimen_app/yinpan.html'), 'utf8');
+  const bundle = fs.readFileSync(path.join(root, 'qimen_app/js/qimen_bundle.min.js'), 'utf8');
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, { virtualConsole: vc, runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/qimen_app/yinpan.html' });
+  const w = dom.window;
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  w.requestAnimationFrame = (f) => setTimeout(f, 16);
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.scrollTo = () => {};
+  w.alert = () => {};
+  w.eval(bundle);
+  await sleep(200);
+
+  w.localStorage.removeItem('qimen_saved');
+  // 1. 中文选字合成态下按 Enter: 不保存
+  w.document.getElementById('barSaveBtn').click();
+  await sleep(60);
+  let inp = w.document.getElementById('sheetSaveName');
+  assert.ok(inp);
+  inp.value = 'chuxing';
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true }));
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: false, keyCode: 229 }));
+  assert.equal(JSON.parse(w.localStorage.getItem('qimen_saved') || '[]').length, 0, '拼音选字中的回车绝不触发保存');
+  assert.ok(w.document.getElementById('sheetSaveName'), '选字回车后输入框仍在未关抽屉');
+
+  // 2. 确认输完文字后按 Enter 保存
+  inp.value = '周末出行';
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: false, keyCode: 13 }));
+  await sleep(360);
+  const saved = JSON.parse(w.localStorage.getItem('qimen_saved') || '[]');
+  assert.equal(saved.length, 1, '确认文字后回车立即保存一条记录');
+  assert.equal(saved[0].title, '周末出行');
+  assert.equal(w.document.getElementById('bottomSheet').style.display, 'none', '保存后抽屉正常关闭');
+  w.localStorage.removeItem('qimen_saved');
+  w.close();
+});

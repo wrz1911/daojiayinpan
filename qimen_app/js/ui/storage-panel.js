@@ -141,6 +141,16 @@ function savePan() {
   if (closeX) closeX.onclick = _closeSheet;
   if (cancelBtn) cancelBtn.onclick = _closeSheet;
   if (saveBtn) saveBtn.onclick = _doSave;
+  // 原生输入手感: 事项输入框按 Enter 直接保存; 中文拼音输入法 composition 选字中的 Enter(keyCode 229)不触发保存
+  const nameInput = document.getElementById('sheetSaveName');
+  if (nameInput) {
+    nameInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        _doSave();
+      }
+    });
+  }
   setTimeout(() => {
     let inp = document.getElementById('sheetSaveName');
     if (inp) { inp.focus(); inp.select(); }
