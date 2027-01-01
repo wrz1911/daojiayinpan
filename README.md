@@ -29,6 +29,8 @@
 
 ---
 
+> **Gitee 代码镜像**：本项目的 Gitee 同名仓库 [wrz1911/daojiayinpan](https://gitee.com/wrz1911/daojiayinpan) 仅为**纯代码镜像与托管备份**，代码自动同步自 [GitHub 主仓](https://github.com/wrz1911/daojiayinpan)，以 GitHub 为准。Gitee 侧**不支持 Pull Request（不合并代码）**；Issues 与 Wiki 可照常使用，维护者会定期查看，但**所有问题处理与代码修改均在 GitHub 主仓进行**，完成后自动同步回本镜像仓库。
+
 ## 核心亮点
 
 > 每一盘，都为实战而来；每一处细节，都为顺手而生。
